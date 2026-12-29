@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Email & SMS Logs{% endblock %}
+{% block page_title %}Email &amp; SMS Confirmations{% endblock %}
+{% block page_subtitle %}Gateway status, booking confirmation delivery log, and test sender{% endblock %}
+
+{% block content %}
+<!-- Gateway Status Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-start justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <i data-lucide="mail" class="w-5 h-5 text-indigo-600"></i>
+        <h2 class="font-bold text-slate-900">Email Gateway (SMTP)</h2>
+      </div>
+      <p class="text-xs text-slate-500">Host: <span class="font-mono text-slate-700">{{ gateway.email_host }}</span></p>
+      <p class="text-xs text-slate-500">From: <span class="font-mono text-slate-700">{{ gateway.email_from }}</span></p>
+      {% if not gateway.email_configured %}
+        <p class="text-[11px] text-amber-700 mt-2">Set <code class="font-mono bg-amber-50 px-1 rounded">SMTP_HOST</code>, <code class="font-mono bg-amber-50 px-1 rounded">SMTP_USERNAME</code>, <code class="font-mono bg-amber-50 px-1 rounded">SMTP_PASSWORD</code>, and <code class="font-mono bg-amber-50 px-1 rounded">SMTP_FROM_EMAIL</code> in <code class="font-mono">.env</code> to send live emails.</p>
+      {% endif %}
+    </div>
+    <span class="shrink-0 inline-flex rounded-full px-3 py-1 text-xs font-bold {{ 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20' if gateway.email_configured else 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600/20' }}">
+      {{ gateway.email_mode }}
+    </span>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-start justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <i data-lucide="message-square" class="w-5 h-5 text-emerald-600"></i>
+        <h2 class="font-bold text-slate-900">SMS Gateway (Twilio)</h2>
+      </div>
+      <p class="text-xs text-slate-500">From Number: <span class="font-mono text-slate-700">{{ gateway.sms_from }}</span></p>
+      {% if not gateway.sms_configured %}
+        <p class="text-[11px] text-amber-700 mt-2">Set <code class="font-mono bg-amber-50 px-1 rounded">TWILIO_ACCOUNT_SID</code>, <code class="font-mono bg-amber-50 px-1 rounded">TWILIO_AUTH_TOKEN</code>, and <code class="font-mono bg-amber-50 px-1 rounded">TWILIO_FROM_NUMBER</code> in <code class="font-mono">.env</code> to send live SMS.</p>
+      {% endif %}
+    </div>
+    <span class="shrink-0 inline-flex rounded-full px-3 py-1 text-xs font-bold {{ 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20' if gateway.sms_configured else 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600/20' }}">
+      {{ gateway.sms_mode }}
+    </span>
+  </div>
+</div>
+
+<!-- Stats + Test Sender -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+  <div class="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+      <p class="text-xs font-semibold uppercase text-slate-400">Total Logs</p>
+      <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ stats.total }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+      <p class="text-xs font-semibold uppercase text-slate-400">Emails</p>
+      <p class="text-2xl font-extrabold text-indigo-600 mt-1">{{ stats.email }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+      <p class="text-xs font-semibold uppercase text-slate-400">SMS</p>
+      <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ stats.sms }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+      <p class="text-xs font-semibold uppercase text-slate-400">Failed</p>
+      <p class="text-2xl font-extrabold {{ 'text-rose-600' if stats.failed else 'text-slate-400' }} mt-1">{{ stats.failed }}</p>
+    </div>
+  </div>
+
+  {% if current_user.role == 'admin' %}
+  <form method="POST" action="{{ url_for('admin.test_notification') }}" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-2.5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <p class="text-xs font-bold text-slate-900 uppercase tracking-wider">Send Test Confirmation</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <input name="test_email" type="email" value="{{ current_user.email }}" placeholder="Email" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+      <input name="test_phone" type="tel" value="{{ current_user.phone }}" placeholder="+919876543210" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+    </div>
+    <button type="submit" class="w-full py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 transition">Test Email &amp; SMS</button>
+  </form>
+  {% endif %}
+</div>
+
+<!-- Filters -->
+<form method="GET" class="mb-4 flex flex-wrap gap-2 items-center">
+  <select name="channel" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white">
+    <option value="">All Channels</option>
+    <option value="email" {{ 'selected' if channel_filter == 'email' }}>Email</option>
+    <option value="sms" {{ 'selected' if channel_filter == 'sms' }}>SMS</option>
+  </select>
+  <select name="status" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white">
+    <option value="">All Statuses</option>
+    <option value="Sent" {{ 'selected' if status_filter == 'Sent' }}>Sent</option>
+    <option value="Simulated" {{ 'selected' if status_filter == 'Simulated' }}>Demo / Simulated</option>
+    <option value="Failed" {{ 'selected' if status_filter == 'Failed' }}>Failed</option>
+  </select>
+  <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">Filter</button>
+  <a href="{{ url_for('admin.notifications') }}" class="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-xl">Reset</a>
+</form>
+
+<!-- Delivery Log Table -->
+<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  {% if logs %}
+    <div class="divide-y divide-slate-100">
+      {% for log in logs %}
+      <div class="p-4 hover:bg-slate-50/70">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase {{ 'bg-indigo-50 text-indigo-700' if log.channel == 'email' else 'bg-emerald-50 text-emerald-700' }}">
+              {{ log.channel }}
+            </span>
+            <span class="text-xs font-semibold text-slate-900">{{ log.recipient }}</span>
+            <span class="text-xs text-slate-400">&middot; {{ log.event_type.replace('_', ' ').title() }}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-400">{{ log.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+            <span class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset {{ log.status | status_badge }}">{{ log.status }}</span>
+          </div>
+        </div>
+        {% if log.subject %}<p class="text-xs font-semibold text-slate-700 mb-1">{{ log.subject }}</p>{% endif %}
+        <pre class="whitespace-pre-wrap font-sans text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 border border-slate-100">{{ log.message_text }}</pre>
+        {% if log.error_message %}<p class="text-xs text-rose-600 mt-1">Error: {{ log.error_message }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="p-10 text-center text-sm text-slate-500">No confirmation emails or SMS logged yet. Submit a room application or click "Test Email &amp; SMS" above.</div>
+  {% endif %}
+</div>
+{% endblock %}

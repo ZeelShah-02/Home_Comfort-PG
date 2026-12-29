@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home_Comfort Pg — PG Accommodation Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: {
+            indigo: {
+              50: '#faf5ff',
+              100: '#f3e8ff',
+              200: '#e6ccfa',
+              300: '#d0a1f3',
+              400: '#b36de6',
+              500: '#9333ea',
+              600: '#7c2d9c',
+              700: '#642180',
+              800: '#4c1a63',
+              900: '#331245',
+              950: '#200b2c',
+            },
+            rosegold: {
+              50: '#fdf6f5',
+              100: '#f9eae7',
+              200: '#f2d0c9',
+              300: '#e5aea3',
+              400: '#d38c7e',
+              500: '#be7264',
+              600: '#a65a4d',
+            },
+            slate: {
+              50: '#faf7fa',
+              100: '#f2ecf4',
+              200: '#e3d8e7',
+              300: '#cfc0d5',
+              400: '#9d8aa6',
+              500: '#715d7a',
+              600: '#55435e',
+              700: '#3e2d47',
+              800: '#321c3c',
+              900: '#22102b',
+              950: '#15081b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      background-color: #faf7fa;
+      color: #3e2d47;
+      -webkit-font-smoothing: antialiased;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.25s ease-out both; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cfc0d5; border-radius: 9999px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="no-print fixed top-4 right-4 z-[60] flex flex-col gap-2 w-full max-w-sm px-4 sm:px-0"></div>
+
+  <!-- ==================== PUBLIC VIEW (Welcome & Login Only) ==================== -->
+  <div id="publicView" class="min-h-screen relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-6">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(211,140,126,0.28),_transparent_45%)]"></div>
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,_rgba(124,45,156,0.36),_transparent_50%)]"></div>
+
+    <div class="relative w-full max-w-md space-y-6">
+      <!-- Welcome Header -->
+      <div class="text-center space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-rosegold-400 flex items-center justify-center shadow-lg shadow-indigo-950/50">
+          <i data-lucide="building-2" class="w-7 h-7 text-white"></i>
+        </div>
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-rosegold-300">Welcome to</p>
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-1 pg-name-text">Home_Comfort Pg</h1>
+        </div>
+      </div>
+
+      <!-- Login Card -->
+      <div class="bg-white rounded-2xl shadow-2xl shadow-indigo-950/40 p-6 sm:p-8 space-y-5">
+        <h2 class="text-lg font-bold text-slate-900 text-center">Sign In</h2>
+
+        <form id="homeLoginForm" onsubmit="handleHomeLogin(event)" class="space-y-4">
+          <div>
+            <label for="homeLoginEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+            <input id="homeLoginEmail" type="email" required
+                   placeholder="you@staynestpg.in"
+                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" />
+          </div>
+          <div>
+            <label for="homeLoginPass" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+            <input id="homeLoginPass" type="password" required
+                   placeholder="Enter your password"
+                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold hover:opacity-95 shadow-sm transition">
+            Login
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AUTHENTICATED DASHBOARD VIEW ==================== -->
+  <div id="portalView" class="hidden min-h-screen flex bg-slate-50">
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="portalSidebar" class="no-print fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+      <div class="h-16 px-5 flex items-center justify-between border-b border-rosegold-300/15">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-rosegold-400 flex items-center justify-center">
+            <i data-lucide="building-2" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="leading-tight">
+            <span class="font-bold text-sm block text-white pg-name-text">Home_Comfort Pg</span>
+            <span id="sidebarRoleLabel" class="text-[11px] font-semibold text-rosegold-300 uppercase tracking-wider">Panel</span>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <nav id="sidebarNav" class="flex-1 overflow-y-auto py-4 px-3 space-y-1"></nav>
+
+      <div class="p-3 border-t border-slate-800 space-y-2">
+        <div class="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-slate-800/80 border border-rosegold-300/15">
+          <div id="userInitials" class="w-9 h-9 rounded-full bg-rosegold-400/20 text-rosegold-200 border border-rosegold-300/35 flex items-center justify-center text-xs font-bold shrink-0">U</div>
+          <div class="min-w-0">
+            <p id="userNameDisplay" class="text-sm font-semibold text-white truncate"></p>
+            <p id="userEmailDisplay" class="text-[11px] text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <button onclick="signOut()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="no-print sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"><i data-lucide="menu" class="w-5 h-5"></i></button>
+          <div class="min-w-0">
+            <h1 id="portalPageTitle" class="text-lg font-bold text-slate-900 truncate">Dashboard</h1>
+            <p id="portalPageSubtitle" class="text-xs text-slate-500 hidden sm:block truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="goPublicHome()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Public Site</button>
+          <span id="topRoleBadge" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-rosegold-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-rosegold-300/60"></span>
+        </div>
+      </header>
+      <main id="portalContent" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto fade-in"></main>
+    </div>
+  </div>
+
+  <!-- ==================== AUTH MODAL ==================== -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="authModalTitle" class="font-bold text-slate-900">Sign In to <span class="pg-name-text">Home_Comfort Pg</span></h3>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+            <input id="loginEmail" type="email" required value="student@staynestpg.in" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input id="loginPass" type="password" required value="student123" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold hover:opacity-95">Sign In</button>
+          <div class="pt-3 border-t border-slate-100">
+            <p class="text-[11px] font-bold text-indigo-800 uppercase tracking-wider mb-2">Quick Demo Login</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="quickLogin('student')" class="p-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">Student</button>
+              <button type="button" onclick="quickLogin('manager')" class="p-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100">Meera (Mgr)</button>
+              <button type="button" onclick="quickLogin('admin')" class="p-2 rounded-xl bg-rosegold-50 text-rosegold-600 text-xs font-bold hover:bg-rosegold-100">Zeel (Admin)</button>
+            </div>
+          </div>
+          <p class="text-xs text-center text-slate-500">New student? <button type="button" onclick="switchAuthTab('register')" class="font-semibold text-indigo-600 hover:underline">Register here</button></p>
+        </form>
+
+        <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3">
+          <input id="regName" required placeholder="Full Name" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          <input id="regEmail" type="email" required placeholder="Email Address" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          <input id="regPhone" type="tel" required placeholder="Phone Number (e.g., 9876543210)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          <input id="regOrg" placeholder="College / Company" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          <input id="regPass" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold">Create Student Account</button>
+          <p class="text-xs text-center text-slate-500">Already registered? <button type="button" onclick="switchAuthTab('login')" class="font-semibold text-indigo-600 hover:underline">Sign in</button></p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Action Modal -->
+  <div id="genericModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="genericModalTitle" class="font-bold text-slate-900">Modal</h3>
+        <button onclick="closeGenericModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="genericModalBody" class="p-6"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'home_comfort_pg_state_v1';
+
+    function defaultState() {
+      return {
+        settings: {
+          pg_name: 'Home_Comfort Pg',
+          pg_address: '42 Sunrise Residency Road, Koramangala, Bengaluru 560034',
+          pg_phone: '7043242078',
+          pg_email: 'support@homecomfortpg.in',
+        },
+        users: [
+          { id: 1, full_name: 'Zeel Shah', email: 'admin@staynestpg.in', phone: '8780887713', password: 'admin123', role: 'admin', active: true },
+          { id: 2, full_name: 'Meera Shah', email: 'manager@staynestpg.in', phone: '7043242078', password: 'manager123', role: 'manager', active: true },
+          { id: 3, full_name: 'Aarav Mehta', email: 'student@staynestpg.in', phone: '9820112233', password: 'student123', role: 'student', active: true, org: 'IIT Bengaluru' },
+          { id: 4, full_name: 'Ananya Verma', email: 'ananya@staynestpg.in', phone: '9820112244', password: 'student123', role: 'student', active: true, org: 'Christ University' },
+          { id: 5, full_name: 'Devansh Gupta', email: 'devansh@staynestpg.in', phone: '9820112299', password: 'student123', role: 'student', active: true, org: 'PES University' },
+        ],
+        rooms: [
+          { id: 101, room_number: '101', block: 'Block A', floor: 1, type: 'Single', capacity: 1, occupied: 1, rent: 12500, deposit: 25000, status: 'Occupied', amenities: ['AC', 'Wi-Fi', 'Attached Bath', 'Balcony'] },
+          { id: 102, room_number: '102', block: 'Block A', floor: 1, type: 'Double', capacity: 2, occupied: 1, rent: 8500, deposit: 17000, status: 'Available', amenities: ['AC', 'Wi-Fi', 'Study Desk', 'Wardrobe'] },
+          { id: 103, room_number: '103', block: 'Block A', floor: 1, type: 'Double', capacity: 2, occupied: 0, rent: 7500, deposit: 15000, status: 'Available', amenities: ['Wi-Fi', 'Attached Bath', 'Geyser', 'Wardrobe'] },
+          { id: 201, room_number: '201', block: 'Block A', floor: 2, type: 'Triple', capacity: 3, occupied: 1, rent: 6200, deposit: 12000, status: 'Available', amenities: ['Wi-Fi', 'Study Desk', 'Geyser', 'Laundry'] },
+          { id: 202, room_number: '202', block: 'Block B', floor: 2, type: 'Single', capacity: 1, occupied: 0, rent: 13000, deposit: 26000, status: 'Available', amenities: ['AC', 'Wi-Fi', 'Mini Fridge', 'Balcony'] },
+          { id: 301, room_number: '301', block: 'Block B', floor: 3, type: 'Triple', capacity: 3, occupied: 0, rent: 6500, deposit: 13000, status: 'Available', amenities: ['Wi-Fi', 'Attached Bath', 'Power Backup'] },
+        ],
+        allocations: [
+          { id: 1, student_id: 3, room_id: 101, bed: 'Bed A', rent: 12500, check_in: '2026-09-01', status: 'Active' },
+          { id: 2, student_id: 4, room_id: 102, bed: 'Bed A', rent: 8500, check_in: '2026-10-05', status: 'Active' },
+          { id: 3, student_id: 5, room_id: 201, bed: 'Bed A', rent: 6200, check_in: '2026-11-10', status: 'Active' },
+        ],
+        applications: [
+          { id: 1, student_id: 5, room_id: 202, move_in: '2027-01-05', duration: 6, notes: 'Prefer quiet AC single room', status: 'Pending', remarks: '' },
+        ],
+        payments: [
+          { id: 1, receipt: 'RCP-2026-0001', student_id: 3, room: '101', month: '2026-11', amount: 12500, status: 'Paid', method: 'UPI', ref: 'TXN-8812' },
+          { id: 2, receipt: 'RCP-2026-0002', student_id: 3, room: '101', month: '2026-12', amount: 12500, status: 'Pending', method: '', ref: '' },
+          { id: 3, receipt: 'RCP-2026-0003', student_id: 4, room: '102', month: '2026-12', amount: 8500, status: 'Paid', method: 'Card', ref: 'TXN-9021' },
+          { id: 4, receipt: 'RCP-2026-0004', student_id: 5, room: '201', month: '2026-12', amount: 6200, status: 'Overdue', method: '', ref: '' },
+        ],
+        tickets: [
+          { id: 1, ticket: 'MNT-1001', student_id: 3, room: '101', category: 'Wi-Fi', priority: 'Medium', title: 'Slow Wi-Fi near balcony', desc: 'Drops between 8 PM and 10 PM.', status: 'In Progress', note: 'Technician scheduled tomorrow.' },
+          { id: 2, ticket: 'MNT-1002', student_id: 4, room: '102', category: 'Plumbing', priority: 'High', title: 'Bathroom tap dripping', desc: 'Hot water tap leaks slowly.', status: 'Open', note: '' },
+        ],
+        notifications: [
+          { id: 1, user_id: 3, channel: 'EMAIL', to: 'student@staynestpg.in', subject: 'Room 101 Confirmed & Allocated', body: 'Welcome to Home_Comfort Pg! Room 101 (Bed A) confirmed. Rent: ₹12,500/mo.', status: 'Demo Sent', time: '2026-12-29 10:15' },
+          { id: 2, user_id: 3, channel: 'SMS', to: '+919820112233', subject: 'SMS Confirmation', body: 'Home_Comfort Pg CONFIRMED: Room 101 (Bed A). Rent: ₹12,500/mo. Mgr: 7043242078', status: 'Demo Sent', time: '2026-12-29 10:15' },
+        ]
+      };
+    }
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || defaultState();
+    let currentUser = null;
+    let activeTab = 'dashboard';
+    let pubFilter = 'All';
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function fmtINR(n) {
+      return '₹' + Number(n || 0).toLocaleString('en-IN');
+    }
+
+    function toast(msg, type = 'success') {
+      const colors = {
+        success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+        error: 'bg-rose-50 border-rose-200 text-rose-800',
+        info: 'bg-indigo-50 border-indigo-200 text-indigo-800',
+      };
+      const el = document.createElement('div');
+      el.className = `fade-in rounded-xl border px-4 py-3 shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => el.remove(), 4500);
+    }
+
+    function syncBranding() {
+      document.querySelectorAll('.pg-name-text').forEach(el => el.textContent = state.settings.pg_name);
+    }
+
+    function renderPublic() {
+      lucide.createIcons();
+    }
+
+    function handleHomeLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('homeLoginEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('homeLoginPass').value;
+      const u = state.users.find(x => x.email.toLowerCase() === email && x.password === pass);
+      if (!u) { toast('Invalid email or password.', 'error'); return; }
+      enterPortal(u);
+    }
+
+    function filterPublicRooms(type) {
+      pubFilter = type;
+      document.querySelectorAll('.pub-filter').forEach(btn => {
+        const active = btn.dataset.filter === type;
+        btn.className = active
+          ? 'pub-filter px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white'
+          : 'pub-filter px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600';
+      });
+      renderPublic();
+    }
+
+    // ---- Google Maps ----
+    function updateMap(query, heading, zoom = 14) {
+      const enc = encodeURIComponent(query);
+      document.getElementById('googleMapFrame').src = `https://maps.google.com/maps?q=${enc}&t=&z=${zoom}&ie=UTF8&iwloc=&output=embed`;
+      document.getElementById('openGoogleMapsLink').href = `https://www.google.com/maps/search/?api=1&query=${enc}`;
+      if (heading) document.getElementById('mapHeading').textContent = heading;
+    }
+    function searchNearestPG() {
+      const loc = (document.getElementById('mapLocationInput').value || state.settings.pg_address).trim();
+      const type = document.getElementById('mapTypeSelect').value;
+      updateMap(`${type} near ${loc}`, `Nearest ${type} — ${loc}`, 14);
+    }
+    function focusOurPG() {
+      updateMap(`${state.settings.pg_name}, ${state.settings.pg_address}`, `${state.settings.pg_name} — Exact Location`, 16);
+    }
+    function searchAmenity(prefix) {
+      const loc = (document.getElementById('mapLocationInput').value || state.settings.pg_address).trim();
+      updateMap(`${prefix} ${loc}`, `${prefix} ${loc}`, 14);
+    }
+    function useCurrentLocation() {
+      const st = document.getElementById('geoStatus');
+      if (!navigator.geolocation) { st.textContent = 'Geolocation not supported.'; return; }
+      st.textContent = 'Detecting your GPS location...';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const lat = pos.coords.latitude.toFixed(5), lng = pos.coords.longitude.toFixed(5);
+          document.getElementById('mapLocationInput').value = `${lat}, ${lng}`;
+          const type = document.getElementById('mapTypeSelect').value;
+          updateMap(`${type} near ${lat},${lng}`, `Nearest ${type} Around You`, 15);
+          document.getElementById('directionsLink').href = `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${encodeURIComponent(state.settings.pg_address)}`;
+          st.textContent = `Located (${lat}, ${lng}) — directions updated.`;
+        },
+        () => { st.textContent = 'Location access denied. Type an area name instead.'; }
+      );
+    }
+
+    // ---- Auth ----
+    function openAuthModal(tab = 'login') {
+      document.getElementById('authModal').classList.remove('hidden');
+      document.getElementById('authModal').classList.add('flex');
+      switchAuthTab(tab);
+    }
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.add('hidden');
+      document.getElementById('authModal').classList.remove('flex');
+    }
+    function switchAuthTab(tab) {
+      document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('authModalTitle').textContent = tab === 'login' ? `Sign In — ${state.settings.pg_name}` : 'Student Registration';
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPass').value;
+      const u = state.users.find(x => x.email.toLowerCase() === email && x.password === pass);
+      if (!u) { toast('Invalid email or password.', 'error'); return; }
+      enterPortal(u);
+    }
+    function quickLogin(role) {
+      const u = state.users.find(x => x.role === role);
+      if (u) enterPortal(u);
+    }
+    function handleRegister(e) {
+      e.preventDefault();
+      const email = document.getElementById('regEmail').value.trim().toLowerCase();
+      if (state.users.some(x => x.email.toLowerCase() === email)) { toast('Email already registered.', 'error'); return; }
+      const u = {
+        id: Date.now(),
+        full_name: document.getElementById('regName').value.trim(),
+        email,
+        phone: document.getElementById('regPhone').value.trim(),
+        org: document.getElementById('regOrg').value.trim(),
+        password: document.getElementById('regPass').value,
+        role: 'student',
+        active: true,
+      };
+      state.users.push(u);
+      saveState();
+      toast(`Welcome ${u.full_name}! Account created.`);
+      enterPortal(u);
+    }
+    function enterPortal(u) {
+      currentUser = u;
+      closeAuthModal();
+      document.getElementById('publicView').classList.add('hidden');
+      document.getElementById('portalView').classList.remove('hidden');
+      const roleLabels = { student: 'Student / Resident', manager: 'PG Manager', admin: 'Administrator' };
+      document.getElementById('sidebarRoleLabel').textContent = u.role + ' panel';
+      document.getElementById('topRoleBadge').textContent = roleLabels[u.role];
+      document.getElementById('userNameDisplay').textContent = u.full_name;
+      document.getElementById('userEmailDisplay').textContent = u.email;
+      const parts = u.full_name.trim().split(/\s+/);
+      document.getElementById('userInitials').textContent = (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase();
+      activeTab = 'dashboard';
+      renderPortal();
+    }
+    function signOut() {
+      currentUser = null;
+      document.getElementById('portalView').classList.add('hidden');
+      document.getElementById('publicView').classList.remove('hidden');
+      renderPublic();
+      toast('Signed out.', 'info');
+    }
+    function goPublicHome() {
+      document.getElementById('portalView').classList.add('hidden');
+      document.getElementById('publicView').classList.remove('hidden');
+      renderPublic();
+    }
+    function toggleSidebar() {
+      document.getElementById('portalSidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.toggle('hidden');
+    }
+
+    function sendNotification(userId, eventTitle, text, smsText) {
+      const u = state.users.find(x => x.id === userId);
+      if (!u) return;
+      const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      const phoneFmt = u.phone.startsWith('+') ? u.phone : `+91${u.phone.replace(/\D/g, '')}`;
+      state.notifications.unshift({ id: Date.now() + 1, user_id: u.id, channel: 'SMS', to: phoneFmt, subject: eventTitle, body: smsText, status: 'Demo Sent', time: now });
+      state.notifications.unshift({ id: Date.now(), user_id: u.id, channel: 'EMAIL', to: u.email, subject: eventTitle, body: text, status: 'Demo Sent', time: now });
+      saveState();
+    }
+
+    // ---- Portal Tabs ----
+    const NAV_MAP = {
+      student: [
+        ['dashboard', 'layout-dashboard', 'Dashboard'],
+        ['apply', 'door-open', 'Apply for Room'],
+        ['find_pg', 'map-pin', 'Find Nearest PG'],
+        ['payments', 'credit-card', 'Rent & Payments'],
+        ['maintenance', 'wrench', 'Maintenance'],
+        ['notifications', 'bell', 'Confirmations'],
+      ],
+      manager: [
+        ['dashboard', 'layout-dashboard', 'Dashboard'],
+        ['rooms', 'bed-double', 'Room Availability'],
+        ['applications', 'inbox', 'Applications'],
+        ['rent', 'wallet', 'Rent Collection'],
+        ['maintenance', 'wrench', 'Maintenance'],
+        ['notifications', 'bell', 'Email & SMS Logs'],
+      ],
+      admin: [
+        ['dashboard', 'layout-dashboard', 'Admin Dashboard'],
+        ['users', 'shield-check', 'Managers & Residents'],
+        ['reports', 'bar-chart-3', 'Occupancy & Finance'],
+        ['notifications', 'bell', 'Email & SMS Logs'],
+        ['settings', 'settings', 'System Settings'],
+      ],
+    };
+
+    function setTab(tab) {
+      activeTab = tab;
+      document.getElementById('portalSidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.add('hidden');
+      renderPortal();
+    }
+
+    function renderPortal() {
+      const navItems = NAV_MAP[currentUser.role];
+      document.getElementById('sidebarNav').innerHTML = navItems.map(([key, icon, label]) => `
+        <button onclick="setTab('${key}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${activeTab === key ? 'bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white shadow-sm' : 'text-slate-200 hover:bg-slate-800 hover:text-rosegold-200'}">
+          <i data-lucide="${icon}" class="w-[18px] h-[18px] shrink-0"></i>
+          <span>${label}</span>
+        </button>`).join('');
+
+      const titleObj = navItems.find(x => x[0] === activeTab) || navItems[0];
+      document.getElementById('portalPageTitle').textContent = titleObj[2];
+      document.getElementById('portalPageSubtitle').textContent = `${state.settings.pg_name} — ${currentUser.full_name}`;
+
+      const el = document.getElementById('portalContent');
+      if (currentUser.role === 'student') renderStudent(el);
+      else if (currentUser.role === 'manager') renderManager(el);
+      else renderAdmin(el);
+      lucide.createIcons();
+    }
+
+    function badge(s) {
+      const m = {
+        Available: 'bg-emerald-50 text-emerald-700', Paid: 'bg-emerald-50 text-emerald-700', Approved: 'bg-emerald-50 text-emerald-700', Resolved: 'bg-emerald-50 text-emerald-700', 'Demo Sent': 'bg-indigo-50 text-indigo-700',
+        Pending: 'bg-amber-50 text-amber-700', 'In Progress': 'bg-amber-50 text-amber-700', Open: 'bg-sky-50 text-sky-700',
+        Occupied: 'bg-indigo-50 text-indigo-700', Overdue: 'bg-rose-50 text-rose-700', Rejected: 'bg-rose-50 text-rose-700',
+      };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${m[s] || 'bg-slate-100 text-slate-600'}">${s}</span>`;
+    }
+
+    // ---- Student Views ----
+    function renderStudent(el) {
+      const alloc = state.allocations.find(a => a.student_id === currentUser.id && a.status === 'Active');
+      const room = alloc ? state.rooms.find(r => r.id === alloc.room_id) : null;
+      const myPays = state.payments.filter(p => p.student_id === currentUser.id);
+      const due = myPays.filter(p => p.status !== 'Paid').reduce((s, p) => s + p.amount, 0);
+      const myTix = state.tickets.filter(t => t.student_id === currentUser.id);
+
+      if (activeTab === 'dashboard') {
+        el.innerHTML = `
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">My Room</p><p class="text-2xl font-extrabold text-slate-900 mt-1">${room ? 'Room ' + room.room_number : 'Not Allocated'}</p><p class="text-xs text-slate-500 mt-1">${alloc ? alloc.bed + ' · ' + room.type : 'Apply below'}</p></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Pending Dues</p><p class="text-2xl font-extrabold ${due ? 'text-rose-600' : 'text-emerald-600'} mt-1">${fmtINR(due)}</p></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Open Tickets</p><p class="text-2xl font-extrabold text-slate-900 mt-1">${myTix.filter(t => t.status !== 'Resolved').length}</p></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">PG Manager</p><p class="text-lg font-bold text-slate-900 mt-1">Meera Shah</p><p class="text-xs text-indigo-600">7043242078</p></div>
+          </div>
+          ${room ? `<div class="bg-gradient-to-r from-slate-900 via-indigo-800 to-rosegold-500 text-white rounded-2xl p-6 shadow-sm">
+            <p class="text-xs uppercase font-semibold text-rosegold-200">${room.block} · Floor ${room.floor}</p>
+            <h2 class="text-2xl font-extrabold mt-0.5">Room ${room.room_number} — ${alloc.bed}</h2>
+            <p class="text-sm text-indigo-100 mt-1">Rent: ${fmtINR(alloc.rent)}/month · Deposit: ${fmtINR(room.deposit)}</p>
+            <div class="flex flex-wrap gap-2 mt-4">${room.amenities.map(a => `<span class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-medium">${a}</span>`).join('')}</div>
+          </div>` : `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center"><p class="text-slate-600 mb-3">You don't have a room yet.</p><button onclick="setTab('apply')" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Apply for a Room</button></div>`}`;
+      } else if (activeTab === 'apply') {
+        el.innerHTML = `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">${state.rooms.map(r => {
+          const open = Math.max(0, r.capacity - r.occupied);
+          return `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex justify-between items-start mb-2"><div><p class="text-xs text-slate-400 uppercase">${r.block} · Floor ${r.floor}</p><h3 class="font-bold text-lg text-slate-900">Room ${r.room_number}</h3></div>${badge(open > 0 ? 'Available' : 'Occupied')}</div>
+            <p class="text-sm font-semibold text-indigo-700 mb-3">${r.type} · ${fmtINR(r.rent)}/mo</p>
+            <div class="flex flex-wrap gap-1 mb-4">${r.amenities.map(a => `<span class="px-2 py-0.5 rounded bg-slate-100 text-xs text-slate-600">${a}</span>`).join('')}</div>
+            <button ${open === 0 ? 'disabled' : ''} onclick="bookRoom(${r.id})" class="mt-auto w-full py-2 rounded-xl text-xs font-bold ${open > 0 ? 'bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white hover:opacity-95' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+              ${open > 0 ? `Book Room (${open} open)` : 'Full'}
+            </button>
+          </div>`;
+        }).join('')}</div>`;
+      } else if (activeTab === 'payments') {
+        el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto"><table class="w-full text-sm">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-5 py-3 text-left">Receipt</th><th class="px-5 py-3 text-left">Month</th><th class="px-5 py-3 text-right">Amount</th><th class="px-5 py-3 text-center">Status</th><th class="px-5 py-3 text-right">Action</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${myPays.map(p => `<tr>
+            <td class="px-5 py-3 font-mono text-xs">${p.receipt}</td><td class="px-5 py-3">${p.month}</td><td class="px-5 py-3 text-right font-bold">${fmtINR(p.amount)}</td>
+            <td class="px-5 py-3 text-center">${badge(p.status)}</td>
+            <td class="px-5 py-3 text-right">${p.status === 'Paid' ? `<button onclick="showReceipt(${p.id})" class="text-xs font-semibold text-indigo-600 hover:underline">Receipt</button>` : `<button onclick="payRent(${p.id})" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Pay Now</button>`}</td>
+          </tr>`).join('') || '<tr><td colspan="5" class="p-8 text-center text-slate-500">No rent bills yet.</td></tr>'}</tbody></table></div>`;
+      } else if (activeTab === 'maintenance') {
+        el.innerHTML = `<div class="grid lg:grid-cols-3 gap-6">
+          <form onsubmit="submitTicket(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 h-fit">
+            <h3 class="font-bold text-slate-900">New Maintenance Request</h3>
+            <select id="tCat" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option>Plumbing</option><option>Electrical</option><option>Wi-Fi</option><option>AC / Appliance</option></select>
+            <select id="tPrio" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option>Low</option><option selected>Medium</option><option>High</option></select>
+            <input id="tTitle" required placeholder="Issue title" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <textarea id="tDesc" required rows="3" placeholder="Describe the issue..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit Ticket</button>
+          </form>
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">${myTix.map(t => `<div class="p-5">
+            <div class="flex justify-between gap-2"><span class="font-mono text-xs font-bold text-indigo-600">${t.ticket} · ${t.category}</span>${badge(t.status)}</div>
+            <h4 class="font-bold text-slate-900 mt-1">${t.title}</h4><p class="text-xs text-slate-600 mt-0.5">${t.desc}</p>
+            ${t.note ? `<p class="mt-2 text-xs text-emerald-700 bg-emerald-50 rounded-lg p-2"><strong>Manager Update:</strong> ${t.note}</p>` : ''}
+          </div>`).join('') || '<p class="p-8 text-center text-sm text-slate-500">No tickets submitted yet.</p>'}</div></div>`;
+      } else if (activeTab === 'notifications') {
+        const myLogs = state.notifications.filter(n => n.user_id === currentUser.id);
+        renderNotifList(el, myLogs);
+      } else if (activeTab === 'find_pg') {
+        const q = encodeURIComponent(`PG accommodation near ${state.settings.pg_address}`);
+        el.innerHTML = `<div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-2">
+            <input id="mapLocationInput" value="${state.settings.pg_address}" placeholder="Enter area or landmark..." class="flex-1 min-w-[220px] rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+            <select id="mapTypeSelect" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"><option value="PG accommodation">Any PG</option><option value="Boys PG">Boys PG</option><option value="Girls PG">Girls PG</option></select>
+            <button onclick="searchNearestPG()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold">Search Map</button>
+            <button onclick="useCurrentLocation()" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-semibold">Near Me</button>
+          </div>
+          <p id="geoStatus" class="text-xs text-slate-500"></p>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3 border-b border-slate-100 flex justify-between items-center">
+              <p id="mapHeading" class="text-sm font-bold text-slate-900">Google Maps — Nearest PGs</p>
+              <a id="openGoogleMapsLink" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:underline">Open in Google Maps &rarr;</a>
+            </div>
+            <iframe id="googleMapFrame" class="w-full h-[460px] border-0" loading="lazy" allowfullscreen src="https://maps.google.com/maps?q=${q}&t=&z=14&ie=UTF8&iwloc=&output=embed"></iframe>
+          </div>
+          <a id="directionsLink" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(state.settings.pg_address)}" target="_blank" rel="noopener noreferrer" class="hidden">Directions</a>
+        </div>`;
+      }
+    }
+
+    function bookRoom(roomId) {
+      const r = state.rooms.find(x => x.id === roomId);
+      const id = Date.now();
+      state.applications.unshift({ id, student_id: currentUser.id, room_id: r.id, move_in: new Date().toISOString().slice(0, 10), duration: 6, notes: 'Online booking', status: 'Pending', remarks: '' });
+      const ref = `BK-${String(state.applications.length).padStart(4, '0')}`;
+      sendNotification(
+        currentUser.id,
+        `${state.settings.pg_name}: Booking Request Received (${ref})`,
+        `Hi ${currentUser.full_name}, your request (${ref}) for Room ${r.room_number} (${r.type}, ${fmtINR(r.rent)}/mo) is received and awaiting approval by Meera Shah (7043242078).`,
+        `${state.settings.pg_name}: Booking ${ref} received for Room ${r.room_number}. Pending manager approval. Contact: 7043242078`
+      );
+      toast(`Booking ${ref} submitted! Email & SMS confirmation logged in Confirmations.`);
+      setTab('notifications');
+    }
+
+    function payRent(payId) {
+      const p = state.payments.find(x => x.id === payId);
+      p.status = 'Paid';
+      p.method = 'UPI';
+      p.ref = 'SIM-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+      saveState();
+      toast(`Payment successful! Ref: ${p.ref}`);
+      showReceipt(p.id);
+      renderPortal();
+    }
+
+    function showReceipt(payId) {
+      const p = state.payments.find(x => x.id === payId);
+      const u = state.users.find(x => x.id === p.student_id);
+      document.getElementById('genericModalTitle').textContent = `Receipt ${p.receipt}`;
+      document.getElementById('genericModalBody').innerHTML = `
+        <div class="space-y-3 text-sm">
+          <div class="bg-gradient-to-r from-slate-900 to-rosegold-600 text-white rounded-xl p-4">
+            <p class="font-bold text-base">${state.settings.pg_name}</p>
+            <p class="text-xs text-rosegold-100">${state.settings.pg_address}</p>
+          </div>
+          <div class="flex justify-between"><span class="text-slate-500">Resident</span><strong>${u?.full_name || ''}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Room</span><strong>Room ${p.room}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Month</span><strong>${p.month}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Method / Ref</span><span class="font-mono text-xs">${p.method} · ${p.ref}</span></div>
+          <div class="flex justify-between border-t pt-3 text-lg font-extrabold"><span>Total Paid</span><span class="text-indigo-700">${fmtINR(p.amount)}</span></div>
+          <button onclick="window.print()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold no-print">Print Receipt</button>
+        </div>`;
+      openGenericModal();
+    }
+
+    function submitTicket(e) {
+      e.preventDefault();
+      const alloc = state.allocations.find(a => a.student_id === currentUser.id && a.status === 'Active');
+      const r = alloc ? state.rooms.find(x => x.id === alloc.room_id) : null;
+      state.tickets.unshift({
+        id: Date.now(),
+        ticket: `MNT-${1001 + state.tickets.length}`,
+        student_id: currentUser.id,
+        room: r ? r.room_number : 'General',
+        category: document.getElementById('tCat').value,
+        priority: document.getElementById('tPrio').value,
+        title: document.getElementById('tTitle').value.trim(),
+        desc: document.getElementById('tDesc').value.trim(),
+        status: 'Open',
+        note: ''
+      });
+      saveState();
+      toast('Maintenance ticket submitted!');
+      renderPortal();
+    }
+
+    // ---- Manager Views ----
+    function renderManager(el) {
+      const pendingApps = state.applications.filter(a => a.status === 'Pending');
+      const totalCap = state.rooms.reduce((s, r) => s + r.capacity, 0);
+      const totalOcc = state.rooms.reduce((s, r) => s + r.occupied, 0);
+      const collected = state.payments.filter(p => p.status === 'Paid').reduce((s, p) => s + p.amount, 0);
+
+      if (activeTab === 'dashboard') {
+        el.innerHTML = `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Occupancy</p><p class="text-2xl font-extrabold text-indigo-700 mt-1">${Math.round((totalOcc/totalCap)*100)}%</p><p class="text-xs text-slate-500">${totalOcc}/${totalCap} beds</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Pending Bookings</p><p class="text-2xl font-extrabold text-amber-600 mt-1">${pendingApps.length}</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Rent Collected</p><p class="text-2xl font-extrabold text-emerald-600 mt-1">${fmtINR(collected)}</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Open Tickets</p><p class="text-2xl font-extrabold text-slate-900 mt-1">${state.tickets.filter(t => t.status !== 'Resolved').length}</p></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h3 class="font-bold text-slate-900 mb-3">Quick Actions</h3>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="setTab('applications')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Review ${pendingApps.length} Application(s)</button>
+            <button onclick="setTab('rooms')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold">Manage Rooms</button>
+            <button onclick="setTab('maintenance')" class="px-4 py-2 rounded-xl bg-rosegold-50 text-rosegold-600 text-xs font-semibold">Track Maintenance</button>
+          </div>
+        </div>`;
+      } else if (activeTab === 'rooms') {
+        el.innerHTML = `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">${state.rooms.map(r => {
+          const pct = Math.round((r.occupied / r.capacity) * 100);
+          return `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex justify-between mb-2"><div><p class="text-xs text-slate-400">${r.block} · Floor ${r.floor}</p><h3 class="font-bold text-lg">Room ${r.room_number}</h3></div>${badge(r.occupied >= r.capacity ? 'Occupied' : 'Available')}</div>
+            <p class="text-xs text-slate-600 mb-2">${r.type} · ${r.occupied}/${r.capacity} beds · ${fmtINR(r.rent)}/mo</p>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-indigo-600" style="width:${pct}%"></div></div>
+          </div>`;
+        }).join('')}</div>`;
+      } else if (activeTab === 'applications') {
+        el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">${state.applications.map(a => {
+          const stu = state.users.find(u => u.id === a.student_id);
+          const rm = state.rooms.find(r => r.id === a.room_id);
+          return `<div class="p-5 flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <div class="flex items-center gap-2"><strong>${stu?.full_name || 'Student'}</strong>${badge(a.status)}</div>
+              <p class="text-xs text-slate-500">${stu?.email} · ${stu?.phone}</p>
+              <p class="text-sm text-slate-700 mt-1">Requested <strong>Room ${rm?.room_number}</strong> (${rm?.type}) · Move-in ${a.move_in}</p>
+            </div>
+            ${a.status === 'Pending' ? `<div class="flex gap-2">
+              <button onclick="approveApp(${a.id})" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Approve &amp; Confirm</button>
+              <button onclick="rejectApp(${a.id})" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">Reject</button>
+            </div>` : ''}
+          </div>`;
+        }).join('')}</div>`;
+      } else if (activeTab === 'rent') {
+        el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto"><table class="w-full text-sm">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-5 py-3 text-left">Receipt</th><th class="px-5 py-3 text-left">Resident</th><th class="px-5 py-3 text-left">Room</th><th class="px-5 py-3 text-right">Amount</th><th class="px-5 py-3 text-center">Status</th><th class="px-5 py-3 text-right">Action</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${state.payments.map(p => {
+            const u = state.users.find(x => x.id === p.student_id);
+            return `<tr><td class="px-5 py-3 font-mono text-xs">${p.receipt}</td><td class="px-5 py-3 font-medium">${u?.full_name}</td><td class="px-5 py-3">Room ${p.room}</td><td class="px-5 py-3 text-right font-bold">${fmtINR(p.amount)}</td><td class="px-5 py-3 text-center">${badge(p.status)}</td>
+              <td class="px-5 py-3 text-right">${p.status !== 'Paid' ? `<button onclick="payRent(${p.id})" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Mark Paid</button>` : `<button onclick="showReceipt(${p.id})" class="text-xs font-semibold text-indigo-600">Receipt</button>`}</td></tr>`;
+          }).join('')}</tbody></table></div>`;
+      } else if (activeTab === 'maintenance') {
+        el.innerHTML = `<div class="space-y-3">${state.tickets.map(t => `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap justify-between gap-4 items-center">
+          <div><div class="flex gap-2 items-center"><span class="font-mono text-xs font-bold text-indigo-600">${t.ticket}</span>${badge(t.status)}</div><h4 class="font-bold text-slate-900 mt-1">${t.title}</h4><p class="text-xs text-slate-500">Room ${t.room} · ${t.category} · ${t.desc}</p></div>
+          <div class="flex gap-2"><button onclick="updateTicket(${t.id},'In Progress')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-semibold">In Progress</button><button onclick="updateTicket(${t.id},'Resolved')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Resolve</button></div>
+        </div>`).join('')}</div>`;
+      } else if (activeTab === 'notifications') {
+        renderNotifList(el, state.notifications);
+      }
+    }
+
+    function approveApp(id) {
+      const a = state.applications.find(x => x.id === id);
+      const r = state.rooms.find(x => x.id === a.room_id);
+      if (r.occupied >= r.capacity) { toast('Room is full!', 'error'); return; }
+      a.status = 'Approved';
+      r.occupied += 1;
+      r.status = r.occupied >= r.capacity ? 'Occupied' : 'Available';
+      const bed = `Bed ${String.fromCharCode(64 + r.occupied)}`;
+      state.allocations.push({ id: Date.now(), student_id: a.student_id, room_id: r.id, bed, rent: r.rent, check_in: a.move_in, status: 'Active' });
+      sendNotification(
+        a.student_id,
+        `${state.settings.pg_name}: Room ${r.room_number} Confirmed!`,
+        `Great news! Room ${r.room_number} (${bed}, ${r.type}) at ${state.settings.pg_name} is confirmed. Rent: ${fmtINR(r.rent)}/mo.`,
+        `${state.settings.pg_name} CONFIRMED: Room ${r.room_number} (${bed}). Rent: ${fmtINR(r.rent)}/mo. Manager Meera Shah: 7043242078`
+      );
+      toast(`Approved! Room ${r.room_number} (${bed}) confirmation sent to email & SMS.`);
+      renderPortal();
+    }
+    function rejectApp(id) {
+      const a = state.applications.find(x => x.id === id);
+      a.status = 'Rejected';
+      saveState();
+      toast('Application rejected.', 'info');
+      renderPortal();
+    }
+    function updateTicket(id, st) {
+      const t = state.tickets.find(x => x.id === id);
+      t.status = st;
+      if (st === 'Resolved') t.note = 'Resolved by PG Manager Meera Shah.';
+      saveState();
+      toast(`Ticket ${t.ticket} marked ${st}.`);
+      renderPortal();
+    }
+
+    // ---- Admin Views ----
+    function renderAdmin(el) {
+      const totalCap = state.rooms.reduce((s, r) => s + r.capacity, 0);
+      const totalOcc = state.rooms.reduce((s, r) => s + r.occupied, 0);
+      const collected = state.payments.filter(p => p.status === 'Paid').reduce((s, p) => s + p.amount, 0);
+      const pending = state.payments.filter(p => p.status !== 'Paid').reduce((s, p) => s + p.amount, 0);
+
+      if (activeTab === 'dashboard' || activeTab === 'reports') {
+        el.innerHTML = `<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Occupancy Rate</p><p class="text-2xl font-extrabold text-indigo-700 mt-1">${Math.round((totalOcc/totalCap)*100)}%</p><p class="text-xs text-slate-500">${totalOcc}/${totalCap} beds</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Collected</p><p class="text-2xl font-extrabold text-emerald-600 mt-1">${fmtINR(collected)}</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Outstanding</p><p class="text-2xl font-extrabold text-rosegold-600 mt-1">${fmtINR(pending)}</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-400">Users</p><p class="text-2xl font-extrabold text-slate-900 mt-1">${state.users.length}</p></div>
+        </div>
+        <div class="grid lg:grid-cols-3 gap-6 mb-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"><div class="flex justify-between items-center mb-3"><h3 class="font-bold">Revenue Summary</h3><button onclick="downloadCSV()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Export CSV</button></div><div class="h-60"><canvas id="admRevChart"></canvas></div></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"><h3 class="font-bold mb-3">Bed Occupancy</h3><div class="h-60"><canvas id="admOccChart"></canvas></div></div>
+        </div>`;
+        setTimeout(() => {
+          new Chart(document.getElementById('admRevChart'), {
+            type: 'bar',
+            data: { labels: ['Collected', 'Pending / Overdue'], datasets: [{ label: 'INR (₹)', data: [collected, pending], backgroundColor: ['#7c2d9c', '#d38c7e'], borderRadius: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+          });
+          new Chart(document.getElementById('admOccChart'), {
+            type: 'doughnut',
+            data: { labels: ['Occupied', 'Available'], datasets: [{ data: [totalOcc, Math.max(0, totalCap - totalOcc)], backgroundColor: ['#7c2d9c', '#d38c7e'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom' } } }
+          });
+        }, 0);
+      } else if (activeTab === 'users') {
+        el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto"><table class="w-full text-sm">
+          <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-5 py-3 text-left">Name</th><th class="px-5 py-3 text-left">Role</th><th class="px-5 py-3 text-left">Email</th><th class="px-5 py-3 text-left">Phone</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${state.users.map(u => `<tr>
+            <td class="px-5 py-3 font-bold text-slate-900">${u.full_name}</td>
+            <td class="px-5 py-3 uppercase text-xs font-semibold text-indigo-700">${u.role}</td>
+            <td class="px-5 py-3 text-slate-600">${u.email}</td>
+            <td class="px-5 py-3 text-slate-600">${u.phone}</td>
+          </tr>`).join('')}</tbody></table></div>`;
+      } else if (activeTab === 'notifications') {
+        renderNotifList(el, state.notifications);
+      } else if (activeTab === 'settings') {
+        el.innerHTML = `<form onsubmit="saveSettings(event)" class="max-w-xl bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <h3 class="font-bold text-slate-900">PG Property Settings</h3>
+          <div><label class="block text-xs font-semibold mb-1">PG Name</label><input id="setPgName" value="${state.settings.pg_name}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Address</label><input id="setPgAddr" value="${state.settings.pg_address}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Contact Phone</label><input id="setPgPhone" value="${state.settings.pg_phone}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Support Email</label><input id="setPgEmail" value="${state.settings.pg_email}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+          <div class="flex gap-3">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Save Settings</button>
+            <button type="button" onclick="resetDemo()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Reset Demo Data</button>
+          </div>
+        </form>`;
+      }
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      state.settings.pg_name = document.getElementById('setPgName').value.trim();
+      state.settings.pg_address = document.getElementById('setPgAddr').value.trim();
+      state.settings.pg_phone = document.getElementById('setPgPhone').value.trim();
+      state.settings.pg_email = document.getElementById('setPgEmail').value.trim();
+      saveState();
+      syncBranding();
+      renderPortal();
+      toast('Settings saved!');
+    }
+
+    function resetDemo() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      syncBranding();
+      renderPortal();
+      toast('Demo data reset to defaults.', 'info');
+    }
+
+    function downloadCSV() {
+      const rows = [['Room', 'Block', 'Type', 'Capacity', 'Occupied', 'Rent', 'Status']];
+      state.rooms.forEach(r => rows.push([r.room_number, r.block, r.type, r.capacity, r.occupied, r.rent, r.status]));
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'home_comfort_pg_occupancy.csv';
+      a.click();
+    }
+
+    function renderNotifList(el, logs) {
+      el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">${logs.map(n => `<div class="p-4">
+        <div class="flex flex-wrap justify-between gap-2 mb-1">
+          <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded text-[11px] font-bold ${n.channel === 'EMAIL' ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}">${n.channel}</span><span class="text-xs font-semibold">${n.to}</span></div>
+          <div class="flex items-center gap-2"><span class="text-[11px] text-slate-400">${n.time}</span>${badge(n.status)}</div>
+        </div>
+        <p class="text-xs font-bold text-slate-800">${n.subject}</p>
+        <p class="text-xs text-slate-600 mt-0.5">${n.body}</p>
+      </div>`).join('') || '<p class="p-8 text-center text-sm text-slate-500">No confirmation messages yet.</p>'}</div>`;
+    }
+
+    function openGenericModal() {
+      const m = document.getElementById('genericModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeGenericModal() {
+      const m = document.getElementById('genericModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    // Boot
+    syncBranding();
+    renderPublic();
+    lucide.createIcons();
+  </script>
+</body>
+</html>

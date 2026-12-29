@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Room Applications{% endblock %}
+{% block page_title %}Room Applications Queue{% endblock %}
+{% block page_subtitle %}Review student requests, approve and allocate beds, or reject with remarks{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap gap-2 mb-5">
+  {% for label, val in [('All', ''), ('Pending', 'Pending'), ('Approved', 'Approved'), ('Rejected', 'Rejected'), ('Cancelled', 'Cancelled')] %}
+    <a href="{{ url_for('manager.applications', status=val) if val else url_for('manager.applications') }}"
+       class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition {{ 'bg-slate-900 text-white' if status_filter == val else 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+      {{ label }}
+    </a>
+  {% endfor %}
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  {% if applications %}
+    <div class="divide-y divide-slate-100">
+      {% for app in applications %}
+      <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-bold text-slate-900">{{ app.student.full_name }}</h3>
+            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ app.status | status_badge }}">{{ app.status }}</span>
+          </div>
+          <p class="text-xs text-slate-500">{{ app.student.email }} &middot; {{ app.student.phone }}</p>
+          <p class="text-sm text-slate-700">
+            Preferred: <strong>{{ 'Room ' ~ app.room.room_number ~ ' (' ~ app.room.room_type ~ ')' if app.room else app.preferred_room_type }}</strong>
+            &middot; Move-in: {{ app.move_in_date.strftime('%d %b %Y') }} &middot; {{ app.duration_months }} months
+          </p>
+          {% if app.notes %}
+            <p class="text-xs text-slate-500 italic">"{{ app.notes }}"</p>
+          {% endif %}
+          {% if app.manager_remarks %}
+            <p class="text-xs text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg inline-block mt-1">Remarks: {{ app.manager_remarks }}</p>
+          {% endif %}
+        </div>
+
+        {% if app.status == 'Pending' %}
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button"
+                    onclick="openApproveModal({{ app.id }}, '{{ app.student.full_name }}', {{ app.room_id or 'null' }})"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">
+              Approve &amp; Allocate
+            </button>
+            <button type="button"
+                    onclick="openRejectModal({{ app.id }}, '{{ app.student.full_name }}')"
+                    class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition">
+              Reject
+            </button>
+          </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="p-10 text-center text-sm text-slate-500">No applications matching this filter.</div>
+  {% endif %}
+</div>
+
+<!-- Approve & Allocate Modal -->
+<div id="approveModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="font-bold text-slate-900" id="approveTitle">Approve &amp; Allocate</h3>
+      <button type="button" onclick="closeModal('approveModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="approveForm" method="POST" class="p-6 space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Select Available Room *</label>
+        <select id="ap_room" name="room_id" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+          {% for r in available_rooms %}
+            <option value="{{ r.id }}">Room {{ r.room_number }} ({{ r.room_type }}) — {{ r.available_beds }} open — {{ r.monthly_rent | inr }}/mo</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Bed Label (optional)</label>
+        <input name="bed_label" placeholder="Auto-assigned if left blank (e.g., Bed B)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Manager Remarks</label>
+        <input name="manager_remarks" placeholder="Welcome to Home_Comfort Pg!" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+        <input type="checkbox" name="generate_bill" checked class="rounded border-slate-300 text-indigo-600" />
+        Auto-generate current month's rent bill
+      </label>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('approveModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Confirm Allocation</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Reject Modal -->
+<div id="rejectModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="font-bold text-slate-900" id="rejectTitle">Reject Application</h3>
+      <button type="button" onclick="closeModal('rejectModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="rejectForm" method="POST" class="p-6 space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Reason / Remarks</label>
+        <textarea name="manager_remarks" rows="3" required placeholder="Explain why the request cannot be fulfilled..."
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('rejectModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700">Reject Request</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openApproveModal(appId, name, roomId) {
+    document.getElementById('approveTitle').textContent = `Approve ${name}`;
+    document.getElementById('approveForm').action = `/manager/applications/${appId}/approve`;
+    if (roomId) document.getElementById('ap_room').value = roomId;
+    openModal('approveModal');
+  }
+  function openRejectModal(appId, name) {
+    document.getElementById('rejectTitle').textContent = `Reject ${name}`;
+    document.getElementById('rejectForm').action = `/manager/applications/${appId}/reject`;
+    openModal('rejectModal');
+  }
+</script>
+{% endblock %}

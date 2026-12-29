@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ pg_info.pg_name }}{% endblock %} — {{ pg_info.pg_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#faf5ff',
+              100: '#f3e8ff',
+              500: '#9333ea',
+              600: '#7c2d9c',
+              700: '#642180',
+              900: '#331245',
+            },
+            // Royal Plum mapped to indigo for cohesive theme shift across all panels
+            indigo: {
+              50: '#faf5ff',
+              100: '#f3e8ff',
+              200: '#e6ccfa',
+              300: '#d0a1f3',
+              400: '#b36de6',
+              500: '#9333ea',
+              600: '#7c2d9c',
+              700: '#642180',
+              800: '#4c1a63',
+              900: '#331245',
+              950: '#200b2c',
+            },
+            // Soft Rose-Gold accent palette
+            rosegold: {
+              50: '#fdf6f5',
+              100: '#f9eae7',
+              200: '#f2d0c9',
+              300: '#e5aea3',
+              400: '#d38c7e',
+              500: '#be7264',
+              600: '#a65a4d',
+            },
+            // Warm Pearl off-white canvas & Deep Aubergine dark surfaces
+            slate: {
+              50: '#faf7fa',
+              100: '#f2ecf4',
+              200: '#e3d8e7',
+              300: '#cfc0d5',
+              400: '#9d8aa6',
+              500: '#715d7a',
+              600: '#55435e',
+              700: '#3e2d47',
+              800: '#321c3c',
+              900: '#22102b',
+              950: '#15081b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="h-full text-slate-800 antialiased">
+
+  {# Toast / Flash messages #}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div id="toast-container" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 w-full max-w-sm px-4 sm:px-0">
+        {% for category, message in messages %}
+          {% set styles = {
+            'success': 'bg-emerald-50 border-emerald-200 text-emerald-800',
+            'error': 'bg-rose-50 border-rose-200 text-rose-800',
+            'warning': 'bg-amber-50 border-amber-200 text-amber-800',
+            'info': 'bg-sky-50 border-sky-200 text-sky-800'
+          } %}
+          {% set icons = {
+            'success': 'check-circle-2',
+            'error': 'alert-circle',
+            'warning': 'alert-triangle',
+            'info': 'info'
+          } %}
+          <div data-auto-dismiss class="animate-fade-in flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg {{ styles.get(category, styles['info']) }}">
+            <i data-lucide="{{ icons.get(category, 'info') }}" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <p class="text-sm font-medium flex-1">{{ message }}</p>
+            <button type="button" onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% if current_user.is_authenticated and not public_layout|default(false) %}
+    {# Authenticated Sidebar Dashboard Shell #}
+    <div class="min-h-screen flex bg-slate-50">
+      <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+      <aside id="sidebar" class="no-print fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+        <!-- Brand -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-rosegold-300/15">
+          <a href="{{ url_for('dashboard_redirect') }}" class="flex items-center gap-2.5 text-white">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-rosegold-400 flex items-center justify-center shadow-md shadow-indigo-950/40">
+              <i data-lucide="building-2" class="w-5 h-5 text-white"></i>
+            </div>
+            <div class="leading-tight">
+              <span class="font-bold text-base tracking-tight block">{{ pg_info.pg_name }}</span>
+              <span class="text-[11px] font-semibold text-rosegold-300 uppercase tracking-wider">{{ current_user.role }} panel</span>
+            </div>
+          </a>
+          <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 overflow-y-auto py-5 px-3 space-y-1">
+          {% macro nav_link(endpoint, icon, label, key) %}
+            {% set is_active = (active_nav|default('') == key) %}
+            <a href="{{ url_for(endpoint) }}"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {{ 'bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white shadow-sm' if is_active else 'text-slate-200 hover:bg-slate-800 hover:text-rosegold-200' }}">
+              <i data-lucide="{{ icon }}" class="w-[18px] h-[18px] shrink-0"></i>
+              <span>{{ label }}</span>
+            </a>
+          {% endmacro %}
+
+          {% if current_user.role == 'student' %}
+            <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Resident Menu</p>
+            {{ nav_link('student.dashboard', 'layout-dashboard', 'Dashboard', 'dashboard') }}
+            {{ nav_link('student.apply_room', 'door-open', 'Apply for Room', 'apply') }}
+            {{ nav_link('auth.find_pg', 'map-pin', 'Find Nearest PG', 'find_pg') }}
+            {{ nav_link('student.room_details', 'bed-double', 'My Room Details', 'room') }}
+            {{ nav_link('student.payments', 'credit-card', 'Rent & Payments', 'payments') }}
+            {{ nav_link('student.maintenance', 'wrench', 'Maintenance', 'maintenance') }}
+            {{ nav_link('student.notifications', 'bell', 'Notifications', 'notifications') }}
+            {{ nav_link('student.profile', 'user-circle', 'My Profile', 'profile') }}
+          {% elif current_user.role == 'manager' %}
+            <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Operations</p>
+            {{ nav_link('manager.dashboard', 'layout-dashboard', 'Dashboard', 'dashboard') }}
+            {{ nav_link('manager.rooms', 'bed-double', 'Room Availability', 'rooms') }}
+            {{ nav_link('manager.applications', 'inbox', 'Applications', 'applications') }}
+            {{ nav_link('manager.allocations', 'key-round', 'Room Allocations', 'allocations') }}
+            {{ nav_link('manager.rent_collection', 'wallet', 'Rent Collection', 'rent') }}
+            {{ nav_link('manager.residents', 'users', 'Resident Records', 'residents') }}
+            {{ nav_link('manager.maintenance', 'wrench', 'Maintenance Tickets', 'maintenance') }}
+            {{ nav_link('admin.notifications', 'bell', 'Email & SMS Logs', 'notifications') }}
+          {% elif current_user.role == 'admin' %}
+            <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Administration</p>
+            {{ nav_link('admin.dashboard', 'layout-dashboard', 'Admin Dashboard', 'dashboard') }}
+            {{ nav_link('admin.users', 'shield-check', 'Managers & Residents', 'users') }}
+            {{ nav_link('admin.occupancy_report', 'pie-chart', 'Occupancy Reports', 'occupancy') }}
+            {{ nav_link('admin.financial_report', 'bar-chart-3', 'Financial Reports', 'financial') }}
+            {{ nav_link('admin.notifications', 'bell', 'Email & SMS Logs', 'notifications') }}
+            {{ nav_link('admin.system_records', 'database', 'System Records', 'records') }}
+
+            <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Operations Shortcut</p>
+            {{ nav_link('manager.rooms', 'bed-double', 'Rooms Overview', 'rooms') }}
+            {{ nav_link('manager.rent_collection', 'wallet', 'Rent Ledger', 'rent') }}
+            {{ nav_link('manager.maintenance', 'wrench', 'Maintenance Queue', 'maintenance') }}
+          {% endif %}
+        </nav>
+
+        <!-- User Footer -->
+        <div class="p-3 border-t border-slate-800">
+          <div class="flex items-center gap-3 px-2 py-2 rounded-xl bg-slate-800/80 border border-rosegold-300/15 mb-2">
+            <div class="w-9 h-9 rounded-full bg-rosegold-400/20 text-rosegold-200 border border-rosegold-300/35 flex items-center justify-center text-xs font-bold shrink-0">
+              {{ current_user.initials }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-white truncate">{{ current_user.full_name }}</p>
+              <p class="text-xs text-slate-400 truncate">{{ current_user.email }}</p>
+            </div>
+          </div>
+          <form method="POST" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 transition-colors">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              Sign Out
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex-1 min-w-0 flex flex-col">
+        <!-- Top Header -->
+        <header class="no-print sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="min-w-0">
+              <h1 class="text-lg font-bold text-slate-900 truncate">{% block page_title %}Dashboard{% endblock %}</h1>
+              <p class="text-xs text-slate-500 hidden sm:block truncate">{% block page_subtitle %}{{ pg_info.pg_tagline }}{% endblock %}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            {% block header_actions %}{% endblock %}
+            <span class="hidden md:inline-flex items-center gap-1.5 rounded-full bg-rosegold-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-rosegold-300/60">
+              <span class="w-1.5 h-1.5 rounded-full bg-rosegold-500"></span>
+              {{ current_user.role_label }}
+            </span>
+          </div>
+        </header>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fade-in">
+          {% block content %}{% endblock %}
+        </main>
+
+        <footer class="no-print px-6 py-4 text-center text-xs text-slate-400 border-t border-slate-200/60">
+          &copy; {{ current_year }} {{ pg_info.pg_name }} &middot; {{ pg_info.pg_address }}
+        </footer>
+      </div>
+    </div>
+  {% else %}
+    {# Public / Auth Layout #}
+    {% block public_content %}{% endblock %}
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>lucide.createIcons();</script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

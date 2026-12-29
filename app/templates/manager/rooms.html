@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Manage Room Availability{% endblock %}
+{% block page_title %}Manage Room Availability{% endblock %}
+{% block page_subtitle %}Add rooms, adjust capacity, rent, amenities, and maintenance status{% endblock %}
+
+{% block header_actions %}
+  <button type="button" onclick="openModal('addRoomModal')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+    <i data-lucide="plus" class="w-4 h-4"></i> Add Room
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <div class="flex flex-wrap gap-2">
+    {% for label, val in [('All Rooms', ''), ('Available', 'Available'), ('Occupied', 'Occupied'), ('Maintenance', 'Maintenance')] %}
+      <a href="{{ url_for('manager.rooms', status=val, room_type=type_filter) }}"
+         class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition {{ 'bg-slate-900 text-white' if status_filter == val else 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
+        {{ label }}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Rooms Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+  {% for r in rooms %}
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col">
+    <div class="flex items-start justify-between gap-2 mb-3">
+      <div>
+        <p class="text-xs font-semibold uppercase text-slate-400">{{ r.block }} &middot; Floor {{ r.floor }}</p>
+        <h3 class="text-lg font-bold text-slate-900">Room {{ r.room_number }}</h3>
+      </div>
+      <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ r.status | status_badge }}">{{ r.status }}</span>
+    </div>
+
+    <div class="flex items-center justify-between text-xs text-slate-600 mb-2">
+      <span>{{ r.room_type }} Sharing</span>
+      <span class="font-semibold">{{ r.occupied_beds }} / {{ r.capacity }} occupied ({{ r.available_beds }} open)</span>
+    </div>
+    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-3">
+      <div class="h-full rounded-full {{ 'bg-amber-500' if r.status == 'Maintenance' else ('bg-indigo-600' if r.occupancy_pct == 100 else 'bg-emerald-500') }}" style="width: {{ r.occupancy_pct }}%"></div>
+    </div>
+
+    <p class="text-sm font-bold text-slate-900 mb-2">{{ r.monthly_rent | inr }} <span class="text-xs font-normal text-slate-500">/mo &middot; Dep: {{ r.security_deposit | inr }}</span></p>
+    <div class="flex flex-wrap gap-1 mb-4">
+      {% for a in r.amenities_list %}
+        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px]">{{ a }}</span>
+      {% endfor %}
+    </div>
+
+    <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+      <button type="button"
+              onclick="openEditRoomModal({{ r.id }}, '{{ r.room_number }}', '{{ r.block }}', {{ r.floor }}, '{{ r.room_type }}', {{ r.capacity }}, {{ r.monthly_rent }}, {{ r.security_deposit }}, '{{ r.status }}', {{ r.amenities | tojson }}, {{ (r.description or '') | tojson }})"
+              class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-indigo-50 hover:text-indigo-700 transition">
+        Edit Room
+      </button>
+      <form method="POST" action="{{ url_for('manager.delete_room', room_id=r.id) }}" onsubmit="return confirm('Delete Room {{ r.room_number }}?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Add Room Modal -->
+<div id="addRoomModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="font-bold text-slate-900">Add New PG Room</h3>
+      <button type="button" onclick="closeModal('addRoomModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form method="POST" class="p-6 space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Room Number *</label>
+          <input name="room_number" required placeholder="e.g., 303" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Block</label>
+          <input name="block" value="Block A" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Floor</label>
+          <input name="floor" type="number" value="1" min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Room Type</label>
+          <select name="room_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option>Single</option><option selected>Double</option><option>Triple</option><option>Dorm</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Capacity (Beds) *</label>
+          <input name="capacity" type="number" value="2" min="1" max="10" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+          <select name="status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="Available">Available</option><option value="Maintenance">Maintenance</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Rent (₹) *</label>
+          <input name="monthly_rent" type="number" step="0.01" required placeholder="8500" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Security Deposit (₹)</label>
+          <input name="security_deposit" type="number" step="0.01" value="15000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Amenities (comma-separated)</label>
+        <input name="amenities" value="AC,Wi-Fi,Attached Bath,Wardrobe,Study Desk" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+        <textarea name="description" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('addRoomModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Save Room</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Room Modal -->
+<div id="editRoomModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="font-bold text-slate-900" id="editRoomTitle">Edit Room</h3>
+      <button type="button" onclick="closeModal('editRoomModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="editRoomForm" method="POST" class="p-6 space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Block</label>
+          <input id="er_block" name="block" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Floor</label>
+          <input id="er_floor" name="floor" type="number" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Room Type</label>
+          <select id="er_type" name="room_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option>Single</option><option>Double</option><option>Triple</option><option>Dorm</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Capacity</label>
+          <input id="er_capacity" name="capacity" type="number" min="1" max="10" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Rent (₹)</label>
+          <input id="er_rent" name="monthly_rent" type="number" step="0.01" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Security Deposit (₹)</label>
+          <input id="er_dep" name="security_deposit" type="number" step="0.01" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Availability Status</label>
+          <select id="er_status" name="status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="Available">Active (Auto-sync Available / Occupied)</option>
+            <option value="Maintenance">Under Maintenance</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Amenities</label>
+        <input id="er_amenities" name="amenities" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+        <textarea id="er_desc" name="description" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('editRoomModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Update Room</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openEditRoomModal(id, number, block, floor, type, cap, rent, dep, status, amenities, desc) {
+    document.getElementById('editRoomTitle').textContent = `Edit Room ${number}`;
+    document.getElementById('editRoomForm').action = `/manager/rooms/${id}/edit`;
+    document.getElementById('er_block').value = block;
+    document.getElementById('er_floor').value = floor;
+    document.getElementById('er_type').value = type;
+    document.getElementById('er_capacity').value = cap;
+    document.getElementById('er_rent').value = rent;
+    document.getElementById('er_dep').value = dep;
+    document.getElementById('er_status').value = status === 'Maintenance' ? 'Maintenance' : 'Available';
+    document.getElementById('er_amenities').value = amenities;
+    document.getElementById('er_desc').value = desc;
+    openModal('editRoomModal');
+  }
+</script>
+{% endblock %}

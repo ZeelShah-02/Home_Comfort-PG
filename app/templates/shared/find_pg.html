@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% set public_layout = not current_user.is_authenticated %}
+{% block title %}Find Nearest PG on Google Maps{% endblock %}
+{% block page_title %}Find Nearest PG{% endblock %}
+{% block page_subtitle %}Search nearby paying guest accommodations, hostels, and directions via Google Maps{% endblock %}
+
+{% macro finder_body() %}
+<div class="space-y-6">
+  <!-- Search Panel -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+    <form id="pgMapSearchForm" onsubmit="event.preventDefault(); searchNearestPG();" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+      <div class="md:col-span-5">
+        <label for="mapLocationInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Area, College, Office, or Landmark</label>
+        <div class="relative">
+          <i data-lucide="map-pin" class="w-4 h-4 text-rosegold-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="mapLocationInput" type="text" value="{{ initial_query or pg_info.pg_address }}"
+                 placeholder="e.g., Koramangala Bengaluru, Navrangpura, Near Christ University"
+                 class="w-full rounded-xl border border-slate-300 pl-10 pr-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" />
+        </div>
+      </div>
+
+      <div class="md:col-span-3">
+        <label for="mapTypeSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">Accommodation Type</label>
+        <select id="mapTypeSelect" onchange="searchNearestPG()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:border-indigo-500 outline-none">
+          <option value="PG accommodation" {{ 'selected' if initial_type == 'PG accommodation' }}>Any PG Accommodation</option>
+          <option value="Boys PG" {{ 'selected' if initial_type == 'Boys PG' }}>Boys PG</option>
+          <option value="Girls PG" {{ 'selected' if initial_type == 'Girls PG' }}>Girls PG</option>
+          <option value="Co-living PG" {{ 'selected' if initial_type == 'Co-living PG' }}>Co-living PG</option>
+          <option value="Student Hostel" {{ 'selected' if initial_type == 'Student Hostel' }}>Student Hostel</option>
+          <option value="AC PG near" {{ 'selected' if initial_type == 'AC PG near' }}>AC PG Rooms</option>
+        </select>
+      </div>
+
+      <div class="md:col-span-4 flex flex-wrap sm:flex-nowrap gap-2">
+        <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold hover:opacity-95 shadow-sm transition">
+          <i data-lucide="search" class="w-4 h-4"></i> Search Map
+        </button>
+        <button type="button" id="geoBtn" onclick="useCurrentLocation()"
+                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-sm font-semibold hover:bg-indigo-100 transition whitespace-nowrap">
+          <i data-lucide="crosshair" class="w-4 h-4"></i> Near Me
+        </button>
+      </div>
+    </form>
+
+    <!-- Status line + quick chips -->
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <span class="font-semibold text-slate-400 mr-1">Quick areas:</span>
+        {% for label, loc in [
+          ('Our PG Area', pg_info.pg_address),
+          ('Koramangala', 'Koramangala, Bengaluru'),
+          ('Indiranagar', 'Indiranagar, Bengaluru'),
+          ('HSR Layout', 'HSR Layout, Bengaluru'),
+          ('BTM Layout', 'BTM Layout, Bengaluru'),
+          ('Whitefield', 'Whitefield, Bengaluru')
+        ] %}
+          <button type="button" onclick="quickSearchArea({{ loc | tojson }})"
+                  class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-rosegold-100 hover:text-indigo-800 font-medium transition">
+            {{ label }}
+          </button>
+        {% endfor %}
+      </div>
+      <p id="geoStatus" class="text-xs text-slate-500"></p>
+    </div>
+  </div>
+
+  <!-- Map + Side Panel -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Live Embedded Google Map -->
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <p class="text-sm font-bold text-slate-900 truncate" id="mapHeading">Google Maps — Nearest PGs</p>
+        </div>
+        <a id="openGoogleMapsLink" href="https://www.google.com/maps/search/?api=1&query={{ ('PG accommodation near ' ~ pg_info.pg_address) | urlencode }}"
+           target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+          Open in Google Maps <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+
+      <div class="relative w-full h-[460px] bg-slate-100">
+        <iframe id="googleMapFrame"
+                title="Nearest PG on Google Maps"
+                class="w-full h-full border-0"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                allowfullscreen
+                src="https://maps.google.com/maps?q={{ ('PG accommodation near ' ~ (initial_query or pg_info.pg_address)) | urlencode }}&t=&z=14&ie=UTF8&iwloc=&output=embed">
+        </iframe>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>Showing live results powered by Google Maps. Click &ldquo;Open in Google Maps&rdquo; for ratings, photos, reviews &amp; walking times.</span>
+        <span id="queryDisplay" class="font-mono text-[11px] text-indigo-700"></span>
+      </div>
+    </div>
+
+    <!-- Side Cards -->
+    <div class="space-y-5">
+      <!-- Our Featured PG Card -->
+      <div class="rounded-2xl overflow-hidden shadow-sm border border-slate-200/80 bg-white">
+        <div class="bg-gradient-to-br from-slate-900 via-indigo-900 to-rosegold-600 text-white p-5">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-rosegold-100 mb-2">
+            <i data-lucide="sparkles" class="w-3 h-3"></i> Featured Property
+          </span>
+          <h3 class="text-lg font-extrabold">{{ pg_info.pg_name }}</h3>
+          <p class="text-xs text-slate-200 mt-1">{{ pg_info.pg_address }}</p>
+        </div>
+        <div class="p-5 space-y-3">
+          <div class="text-xs text-slate-600 space-y-1">
+            <p class="flex items-center gap-2"><i data-lucide="phone" class="w-3.5 h-3.5 text-rosegold-500"></i> {{ pg_info.pg_phone }}</p>
+            <p class="flex items-center gap-2"><i data-lucide="mail" class="w-3.5 h-3.5 text-indigo-600"></i> {{ pg_info.pg_email }}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="focusOurPG()"
+                    class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Pin on Map
+            </button>
+            <a id="directionsOurPG"
+               href="https://www.google.com/maps/dir/?api=1&destination={{ pg_info.pg_address | urlencode }}"
+               target="_blank" rel="noopener noreferrer"
+               class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-700 transition inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="navigation" class="w-3.5 h-3.5"></i> Directions
+            </a>
+          </div>
+          {% if current_user.is_authenticated and current_user.role == 'student' %}
+            <a href="{{ url_for('student.apply_room') }}" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-xs font-bold hover:opacity-95 transition flex items-center justify-center gap-1.5">
+              Apply for a Room <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </a>
+          {% elif not current_user.is_authenticated %}
+            <a href="{{ url_for('auth.register') }}" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-xs font-bold hover:opacity-95 transition flex items-center justify-center gap-1.5">
+              Register &amp; Book Room <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </a>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Direct Google Maps Links -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="compass" class="w-4 h-4 text-rosegold-500"></i> Explore Nearby Essentials
+        </h3>
+        <p class="text-xs text-slate-500">Check nearby amenities around your searched location in Google Maps:</p>
+        <div class="grid grid-cols-2 gap-2">
+          {% for label, icon, extra in [
+            ('Metro Stations', 'train-front', 'metro station near'),
+            ('Bus Stops', 'bus', 'bus stop near'),
+            ('Hospitals', 'hospital', 'hospital near'),
+            ('Mess / Dining', 'utensils', 'restaurant tiffin near'),
+            ('ATMs / Banks', 'landmark', 'ATM near'),
+            ('Pharmacies', 'pill', 'pharmacy near')
+          ] %}
+            <button type="button" onclick="searchNearbyAmenity('{{ extra }}')"
+                    class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:border-rosegold-300 hover:bg-rosegold-50 transition">
+              <i data-lucide="{{ icon }}" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
+              <span class="truncate">{{ label }}</span>
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+  {{ finder_body() }}
+{% endblock %}
+
+{% block public_content %}
+<div class="min-h-screen flex flex-col bg-slate-50">
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="{{ url_for('auth.index') }}" class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-rosegold-500 flex items-center justify-center shadow-sm">
+          <i data-lucide="building-2" class="w-5 h-5 text-white"></i>
+        </div>
+        <span class="font-extrabold text-lg text-slate-900 tracking-tight">{{ pg_info.pg_name }}</span>
+      </a>
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="{{ url_for('auth.index') }}" class="px-3 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition hidden sm:inline-block">Home</a>
+        <a href="{{ url_for('auth.login') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 transition">Sign In</a>
+        <a href="{{ url_for('auth.register') }}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white hover:opacity-95 shadow-sm transition">Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-6">
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Find Nearest PG on Google Maps</h1>
+      <p class="text-sm text-slate-500 mt-1">Search by area, landmark, or use your current GPS location to discover nearby PGs and get directions.</p>
+    </div>
+    {{ finder_body() }}
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 py-6 text-center text-xs mt-8">
+    <p class="font-semibold text-white mb-1">{{ pg_info.pg_name }}</p>
+    <p>{{ pg_info.pg_address }} &middot; {{ pg_info.pg_phone }}</p>
+  </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const PG_ADDRESS = {{ pg_info.pg_address | tojson }};
+  const PG_NAME = {{ pg_info.pg_name | tojson }};
+
+  function updateMap(query, headingText, zoom = 14) {
+    const encoded = encodeURIComponent(query);
+    document.getElementById('googleMapFrame').src =
+      `https://maps.google.com/maps?q=${encoded}&t=&z=${zoom}&ie=UTF8&iwloc=&output=embed`;
+    document.getElementById('openGoogleMapsLink').href =
+      `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+    if (headingText) {
+      document.getElementById('mapHeading').textContent = headingText;
+    }
+    const qd = document.getElementById('queryDisplay');
+    if (qd) qd.textContent = query;
+  }
+
+  function searchNearestPG() {
+    const loc = (document.getElementById('mapLocationInput').value || PG_ADDRESS).trim();
+    const pgType = document.getElementById('mapTypeSelect').value;
+    const query = `${pgType} near ${loc}`;
+    updateMap(query, `Nearest ${pgType} — ${loc}`, 14);
+  }
+
+  function quickSearchArea(area) {
+    document.getElementById('mapLocationInput').value = area;
+    document.getElementById('geoStatus').textContent = '';
+    searchNearestPG();
+  }
+
+  function focusOurPG() {
+    const query = `${PG_NAME}, ${PG_ADDRESS}`;
+    updateMap(query, `${PG_NAME} — Exact Location`, 16);
+  }
+
+  function searchNearbyAmenity(prefix) {
+    const loc = (document.getElementById('mapLocationInput').value || PG_ADDRESS).trim();
+    updateMap(`${prefix} ${loc}`, `Exploring: ${prefix} ${loc}`, 14);
+  }
+
+  function useCurrentLocation() {
+    const status = document.getElementById('geoStatus');
+    const btn = document.getElementById('geoBtn');
+    if (!navigator.geolocation) {
+      status.textContent = 'Geolocation is not supported by your browser.';
+      return;
+    }
+    status.textContent = 'Detecting your current location...';
+    btn.disabled = true;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const pgType = document.getElementById('mapTypeSelect').value;
+        document.getElementById('mapLocationInput').value = `${lat}, ${lng}`;
+        const query = `${pgType} near ${lat},${lng}`;
+        updateMap(query, `Nearest ${pgType} Around You`, 15);
+        document.getElementById('directionsOurPG').href =
+          `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${encodeURIComponent(PG_ADDRESS)}`;
+        status.textContent = `GPS located (${lat}, ${lng}) — directions updated!`;
+        btn.disabled = false;
+      },
+      (err) => {
+        status.textContent = 'Location permission denied. Type an area or landmark above instead.';
+        btn.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  // Initialize display label
+  document.addEventListener('DOMContentLoaded', () => {
+    const loc = (document.getElementById('mapLocationInput').value || PG_ADDRESS).trim();
+    const pgType = document.getElementById('mapTypeSelect').value;
+    document.getElementById('queryDisplay').textContent = `${pgType} near ${loc}`;
+  });
+</script>
+{% endblock %}

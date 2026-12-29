@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Financial Report{% endblock %}
+{% block page_title %}Financial Reports &amp; Ledger{% endblock %}
+{% block page_subtitle %}Analyze rent revenue, collection rates, late fees, and payment channels{% endblock %}
+
+{% block head_extra %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block header_actions %}
+  <div class="flex items-center gap-2">
+    <a href="{{ url_for('admin.export_financial_csv', month=month_filter) }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50">
+      <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+    </a>
+    <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+      <i data-lucide="printer" class="w-4 h-4"></i> Print Report
+    </button>
+  </div>
+{% endblock %}
+
+{% block content %}
+<!-- Month Filter -->
+<form method="GET" class="no-print mb-5 flex items-center gap-2">
+  <select name="month" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+    <option value="">All Billing Months</option>
+    {% for m in months %}
+      <option value="{{ m }}" {{ 'selected' if month_filter == m }}>{{ m }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-indigo-600">Generate</button>
+</form>
+
+<!-- Summary Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Total Billed</p>
+    <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ total_billed | inr }}</p>
+    <p class="text-xs text-slate-500 mt-1">Late fees: {{ total_late_fees | inr }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Total Collected</p>
+    <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ total_collected | inr }}</p>
+    <p class="text-xs text-emerald-700 mt-1">{{ collection_rate }}% collection rate</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Pending Dues</p>
+    <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ total_pending | inr }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Overdue Dues</p>
+    <p class="text-2xl font-extrabold text-rose-600 mt-1">{{ total_overdue | inr }}</p>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="no-print grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+    <h2 class="font-bold text-slate-900 mb-3">Collected vs Outstanding</h2>
+    <div class="h-56"><canvas id="finTrendChart"></canvas></div>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+    <h2 class="font-bold text-slate-900 mb-3">Payment Methods</h2>
+    <div class="h-56"><canvas id="methodChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Ledger Table -->
+<div class="print-card bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <h2 class="font-bold text-slate-900">Itemized Financial Ledger</h2>
+    <span class="text-xs text-slate-400">{{ payments | length }} transactions &middot; {{ generated_at.strftime('%d %b %Y') }}</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+        <tr>
+          <th class="px-4 py-3 text-left">Receipt #</th>
+          <th class="px-4 py-3 text-left">Resident</th>
+          <th class="px-4 py-3 text-left">Month</th>
+          <th class="px-4 py-3 text-right">Base Rent</th>
+          <th class="px-4 py-3 text-right">Late Fee</th>
+          <th class="px-4 py-3 text-right">Total</th>
+          <th class="px-4 py-3 text-left">Method</th>
+          <th class="px-4 py-3 text-center">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for p in payments %}
+        <tr>
+          <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ p.receipt_number }}</td>
+          <td class="px-4 py-2.5 font-medium text-slate-900">{{ p.student.full_name }}</td>
+          <td class="px-4 py-2.5 text-slate-600">{{ p.billing_month }}</td>
+          <td class="px-4 py-2.5 text-right text-slate-600">{{ p.amount | inr }}</td>
+          <td class="px-4 py-2.5 text-right text-rose-600">{{ p.late_fee | inr if p.late_fee else '—' }}</td>
+          <td class="px-4 py-2.5 text-right font-bold text-slate-900">{{ p.total_amount | inr }}</td>
+          <td class="px-4 py-2.5 text-xs text-slate-600">{{ p.payment_method or '—' }}</td>
+          <td class="px-4 py-2.5 text-center"><span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ p.status | status_badge }}">{{ p.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  new Chart(document.getElementById('finTrendChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: {{ trend_labels | tojson }},
+      datasets: [
+        { label: 'Collected (₹)', data: {{ trend_collected | tojson }}, backgroundColor: '#7c2d9c', borderRadius: 5 },
+        { label: 'Outstanding (₹)', data: {{ trend_outstanding | tojson }}, backgroundColor: '#d38c7e', borderRadius: 5 },
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  new Chart(document.getElementById('methodChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: {{ method_labels | tojson }},
+      datasets: [{ data: {{ method_values | tojson }}, backgroundColor: ['#7c2d9c', '#be7264', '#b36de6', '#e5aea3'], borderWidth: 0 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom' } } }
+  });
+</script>
+{% endblock %}

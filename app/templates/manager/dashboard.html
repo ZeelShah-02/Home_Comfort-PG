@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}PG Manager Dashboard{% endblock %}
+{% block page_title %}PG Manager Dashboard{% endblock %}
+{% block page_subtitle %}Live room occupancy, applications, rent collection, and maintenance tickets{% endblock %}
+
+{% block header_actions %}
+  <a href="{{ url_for('manager.allocations') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+    <i data-lucide="key-round" class="w-4 h-4"></i> Allocate Room
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Row -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Occupancy Rate</span>
+      <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="pie-chart" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-slate-900">{{ occupancy_rate }}%</p>
+    <p class="text-xs text-slate-500 mt-1">{{ occupied_beds }} occupied / {{ available_beds }} open ({{ total_rooms }} rooms)</p>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending Apps</span>
+      <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="inbox" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-slate-900">{{ pending_apps_count }}</p>
+    <a href="{{ url_for('manager.applications', status='Pending') }}" class="text-xs font-semibold text-indigo-600 hover:underline mt-1 inline-block">Review queue &rarr;</a>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Collected ({{ current_month }})</span>
+      <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-emerald-600">{{ collected_month | inr }}</p>
+    <p class="text-xs text-rose-600 mt-1">{{ dues_total | inr }} pending/overdue ({{ dues_count }} bills)</p>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Open Maintenance</span>
+      <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="wrench" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-slate-900">{{ open_tickets_count }}</p>
+    <a href="{{ url_for('manager.maintenance') }}" class="text-xs font-semibold text-indigo-600 hover:underline mt-1 inline-block">Open ticket board &rarr;</a>
+  </div>
+</div>
+
+<!-- Operational Queues -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- Pending Applications -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h2 class="font-bold text-slate-900">Pending Room Applications</h2>
+      <a href="{{ url_for('manager.applications') }}" class="text-xs font-semibold text-indigo-600 hover:underline">View all</a>
+    </div>
+    {% if pending_apps %}
+      <div class="divide-y divide-slate-100">
+        {% for a in pending_apps %}
+        <div class="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-slate-900">{{ a.student.full_name }}</p>
+            <p class="text-xs text-slate-500">
+              {{ 'Requested Room ' ~ a.room.room_number if a.room else a.preferred_room_type }} &middot; Move-in {{ a.move_in_date.strftime('%d %b') }} &middot; {{ a.duration_months }} mo
+            </p>
+          </div>
+          <a href="{{ url_for('manager.applications', status='Pending') }}" class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-600 hover:text-white transition">Review</a>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="p-8 text-center text-sm text-slate-500">No pending applications right now.</div>
+    {% endif %}
+  </div>
+
+  <!-- Active Maintenance Queue -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h2 class="font-bold text-slate-900">Active Maintenance Tickets</h2>
+      <a href="{{ url_for('manager.maintenance') }}" class="text-xs font-semibold text-indigo-600 hover:underline">Manage all</a>
+    </div>
+    {% if open_tickets %}
+      <div class="divide-y divide-slate-100">
+        {% for t in open_tickets %}
+        <div class="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/70">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[11px] font-bold text-slate-500">{{ t.ticket_number }}</span>
+              <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset {{ t.priority | status_badge }}">{{ t.priority }}</span>
+            </div>
+            <p class="text-sm font-semibold text-slate-900 truncate mt-0.5">{{ t.title }}</p>
+            <p class="text-xs text-slate-500">{{ 'Room ' ~ t.room.room_number if t.room else 'General' }} &middot; {{ t.student.full_name }}</p>
+          </div>
+          <span class="shrink-0 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ t.status | status_badge }}">{{ t.status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="p-8 text-center text-sm text-slate-500">No open maintenance tickets!</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

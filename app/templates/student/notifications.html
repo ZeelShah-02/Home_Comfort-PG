@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}My Booking Confirmations{% endblock %}
+{% block page_subtitle %}Email and SMS confirmations sent to {{ current_user.email }} and {{ current_user.phone }}{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <h2 class="font-bold text-slate-900">Sent Confirmations Inbox</h2>
+    <span class="text-xs font-semibold text-slate-400">{{ logs | length }} message{{ 's' if logs | length != 1 else '' }}</span>
+  </div>
+
+  {% if logs %}
+    <div class="divide-y divide-slate-100">
+      {% for log in logs %}
+      <div class="p-5 hover:bg-slate-50/60">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {{ 'bg-indigo-50 text-indigo-600' if log.channel == 'email' else 'bg-emerald-50 text-emerald-600' }}">
+              <i data-lucide="{{ 'mail' if log.channel == 'email' else 'message-square' }}" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-slate-900">
+                {{ log.subject if log.subject else 'SMS Confirmation' }}
+              </p>
+              <p class="text-xs text-slate-500">
+                {{ 'Email' if log.channel == 'email' else 'SMS' }} to <strong>{{ log.recipient }}</strong>
+                &middot; {{ log.created_at.strftime('%d %b %Y, %I:%M %p') }} UTC
+              </p>
+            </div>
+          </div>
+          <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ log.status | status_badge }}">
+            {{ 'Demo Preview' if log.status == 'Simulated' else log.status }}
+          </span>
+        </div>
+
+        <pre class="whitespace-pre-wrap font-sans text-xs text-slate-600 bg-slate-50 rounded-xl p-3.5 border border-slate-100">{{ log.message_text }}</pre>
+
+        {% if log.error_message %}
+          <p class="mt-2 text-xs text-rose-600">Delivery error: {{ log.error_message }}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="p-12 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="bell-off" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-sm font-bold text-slate-900 mb-1">No Confirmations Yet</h3>
+      <p class="text-xs text-slate-500 mb-4">When you apply for a room or get allocated a bed, both email and SMS confirmations will appear here.</p>
+      <a href="{{ url_for('student.apply_room') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+        Apply for a Room
+      </a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Track Rent Collection{% endblock %}
+{% block page_title %}Rent Collection Tracker{% endblock %}
+{% block page_subtitle %}Generate monthly bills, record offline payments, and monitor overdue dues{% endblock %}
+
+{% block header_actions %}
+  <form method="POST" action="{{ url_for('manager.generate_monthly_rent') }}" class="flex items-center gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="month" name="billing_month" value="{{ current_month }}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white" />
+    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+      <i data-lucide="calendar-plus" class="w-4 h-4"></i> Generate Bills
+    </button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Summary -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Total Billed</p>
+    <p class="text-xl font-extrabold text-slate-900 mt-1">{{ total_billed | inr }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Collected</p>
+    <p class="text-xl font-extrabold text-emerald-600 mt-1">{{ total_paid | inr }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Pending</p>
+    <p class="text-xl font-extrabold text-amber-600 mt-1">{{ total_pending | inr }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+    <p class="text-xs font-semibold uppercase text-slate-400">Overdue</p>
+    <p class="text-xl font-extrabold text-rose-600 mt-1">{{ total_overdue | inr }}</p>
+  </div>
+</div>
+
+<!-- Filters -->
+<form method="GET" class="bg-white rounded-2xl border border-slate-200/80 p-4 mb-5 flex flex-wrap items-end gap-3 shadow-sm">
+  <div>
+    <label class="block text-xs font-semibold text-slate-600 mb-1">Month</label>
+    <select name="month" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+      <option value="">All Months</option>
+      {% for m in months %}
+        <option value="{{ m }}" {{ 'selected' if month_filter == m }}>{{ m }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+    <select name="status" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+      <option value="">All Statuses</option>
+      {% for s in ['Paid', 'Pending', 'Overdue'] %}
+        <option value="{{ s }}" {{ 'selected' if status_filter == s }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-indigo-600 transition">Apply Filter</button>
+  <a href="{{ url_for('manager.rent_collection') }}" class="px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Reset</a>
+</form>
+
+<!-- Rent Table -->
+<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  {% if payments %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+          <tr>
+            <th class="px-4 py-3 text-left">Receipt #</th>
+            <th class="px-4 py-3 text-left">Resident / Room</th>
+            <th class="px-4 py-3 text-left">Month</th>
+            <th class="px-4 py-3 text-right">Amount</th>
+            <th class="px-4 py-3 text-left">Method / Ref</th>
+            <th class="px-4 py-3 text-center">Status</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for p in payments %}
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-600">{{ p.receipt_number }}</td>
+            <td class="px-4 py-3">
+              <p class="font-semibold text-slate-900">{{ p.student.full_name }}</p>
+              <p class="text-xs text-slate-500">{{ 'Room ' ~ p.allocation.room.room_number if p.allocation and p.allocation.room else '—' }}</p>
+            </td>
+            <td class="px-4 py-3 text-slate-600">{{ p.billing_month_label }}</td>
+            <td class="px-4 py-3 text-right">
+              <p class="font-bold text-slate-900">{{ p.total_amount | inr }}</p>
+              {% if p.late_fee and p.late_fee > 0 %}
+                <p class="text-[11px] text-rose-600">incl. {{ p.late_fee | inr }} late fee</p>
+              {% endif %}
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-600">
+              {{ p.payment_method or '—' }}
+              {% if p.transaction_ref %}<br /><span class="font-mono text-[10px] text-slate-400">{{ p.transaction_ref }}</span>{% endif %}
+            </td>
+            <td class="px-4 py-3 text-center">
+              <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset {{ p.status | status_badge }}">{{ p.status }}</span>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+              {% if p.status == 'Paid' %}
+                <a href="{{ url_for('student.view_receipt', payment_id=p.id) }}" class="text-xs font-semibold text-indigo-600 hover:underline">Receipt</a>
+              {% else %}
+                <button type="button" onclick="openMarkPaidModal({{ p.id }}, '{{ p.receipt_number }}', '{{ p.student.full_name }}', {{ p.total_amount }})"
+                        class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Record Paid</button>
+                {% if p.status != 'Overdue' %}
+                  <form method="POST" action="{{ url_for('manager.mark_rent_overdue', payment_id=p.id) }}" class="inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100">Overdue</button>
+                  </form>
+                {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="p-10 text-center text-sm text-slate-500">No rent bills found. Use "Generate Bills" above to bill active residents.</div>
+  {% endif %}
+</div>
+
+<!-- Mark Paid Modal -->
+<div id="markPaidModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="font-bold text-slate-900" id="mpTitle">Record Payment</h3>
+      <button type="button" onclick="closeModal('markPaidModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="markPaidForm" method="POST" class="p-6 space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <p class="text-sm text-slate-600" id="mpSubtitle"></p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Method</label>
+        <select name="payment_method" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI</option>
+          <option value="Card">Card</option>
+          <option value="Net Banking">Net Banking</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Transaction / Receipt Reference</label>
+        <input name="transaction_ref" placeholder="Optional reference number" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+        <input name="notes" placeholder="Received offline at desk" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('markPaidModal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Confirm Paid</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openMarkPaidModal(id, receipt, name, total) {
+    document.getElementById('mpTitle').textContent = `Record Payment — ${receipt}`;
+    document.getElementById('mpSubtitle').textContent = `Mark ₹${Number(total).toLocaleString('en-IN')} as received from ${name}.`;
+    document.getElementById('markPaidForm').action = `/manager/rent/${id}/mark-paid`;
+    openModal('markPaidModal');
+  }
+</script>
+{% endblock %}

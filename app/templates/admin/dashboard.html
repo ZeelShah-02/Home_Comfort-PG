@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Administrator Dashboard{% endblock %}
+{% block page_subtitle %}Executive overview of occupancy, revenue, staff, and system activity{% endblock %}
+
+{% block head_extra %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block header_actions %}
+  <a href="{{ url_for('admin.financial_report') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Financial Report
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Executive KPI Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Occupancy Rate</span>
+      <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="bed-double" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-slate-900">{{ occupancy_rate }}%</p>
+    <p class="text-xs text-slate-500 mt-1">{{ occupied_beds }} / {{ total_beds }} beds across {{ total_rooms }} rooms</p>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Revenue Collected</span>
+      <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="indian-rupee" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-emerald-600">{{ total_collected | inr }}</p>
+    <p class="text-xs text-rose-600 mt-1">{{ total_dues | inr }} outstanding dues</p>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Managers &amp; Residents</span>
+      <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="users" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-slate-900">{{ residents_count }}</p>
+    <p class="text-xs text-slate-500 mt-1">{{ managers_count }} active PG manager{{ 's' if managers_count != 1 else '' }}</p>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Open Maintenance</span>
+      <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="wrench" class="w-5 h-5"></i></div>
+    </div>
+    <p class="text-2xl font-extrabold text-slate-900">{{ open_tickets_count }}</p>
+    <p class="text-xs text-slate-500 mt-1">Tickets currently Open / In Progress</p>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+    <h2 class="font-bold text-slate-900 mb-1">Monthly Rent Collection Trend</h2>
+    <p class="text-xs text-slate-500 mb-4">Collected vs Pending/Overdue totals across billing cycles</p>
+    <div class="h-64">
+      <canvas id="revenueChart"></canvas>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+    <h2 class="font-bold text-slate-900 mb-1">Bed Occupancy Breakdown</h2>
+    <p class="text-xs text-slate-500 mb-4">Live allocation status across all blocks</p>
+    <div class="h-64 flex items-center justify-center">
+      <canvas id="occupancyChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent System Activity -->
+<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+  <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <h2 class="font-bold text-slate-900">Recent System Audit Logs</h2>
+    <a href="{{ url_for('admin.system_records') }}" class="text-xs font-semibold text-indigo-600 hover:underline">View all records &rarr;</a>
+  </div>
+  <div class="divide-y divide-slate-100">
+    {% for log in recent_logs %}
+    <div class="px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div>
+        <span class="font-semibold text-slate-900">{{ log.action }}</span>
+        <span class="text-slate-500"> &mdash; {{ log.details }}</span>
+      </div>
+      <div class="text-xs text-slate-400">
+        <span class="font-medium text-slate-600">{{ log.actor_email }}</span> ({{ log.actor_role }}) &middot; {{ log.created_at.strftime('%d %b %H:%M') }}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const revCtx = document.getElementById('revenueChart').getContext('2d');
+  new Chart(revCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ month_labels | tojson }},
+      datasets: [
+        {
+          label: 'Collected (₹)',
+          data: {{ collected_series | tojson }},
+          backgroundColor: '#7c2d9c',
+          borderRadius: 6,
+        },
+        {
+          label: 'Pending / Overdue (₹)',
+          data: {{ pending_series | tojson }},
+          backgroundColor: '#d38c7e',
+          borderRadius: 6,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  const occCtx = document.getElementById('occupancyChart').getContext('2d');
+  new Chart(occCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Occupied', 'Available', 'Maintenance'],
+      datasets: [{
+        data: [{{ occupied_beds }}, {{ available_beds }}, {{ maintenance_beds }}],
+        backgroundColor: ['#7c2d9c', '#d38c7e', '#e6ccfa'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '66%',
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+</script>
+{% endblock %}

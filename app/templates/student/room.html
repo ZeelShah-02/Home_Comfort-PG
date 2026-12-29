@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}My Room Details{% endblock %}
+{% block page_title %}My Room Details{% endblock %}
+{% block page_subtitle %}Information about your allocated room, amenities, and roommates{% endblock %}
+
+{% block content %}
+{% if alloc %}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+    <!-- Main Room Card -->
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-800 to-rosegold-500 px-6 py-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-indigo-200">{{ alloc.room.block }} &middot; Floor {{ alloc.room.floor }}</p>
+          <h2 class="text-3xl font-extrabold mt-0.5">Room {{ alloc.room.room_number }}</h2>
+          <p class="text-sm text-indigo-100 mt-1">{{ alloc.room.room_type }} Sharing &middot; Assigned {{ alloc.bed_label }}</p>
+        </div>
+        <div class="sm:text-right">
+          <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold bg-white/15 ring-1 ring-white/25">Active Stay</span>
+          <p class="text-2xl font-extrabold mt-2">{{ alloc.monthly_rent | inr }}<span class="text-xs font-normal text-indigo-200">/mo</span></p>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="bg-slate-50 rounded-xl p-3.5">
+            <p class="text-[11px] font-semibold uppercase text-slate-400">Check-in Date</p>
+            <p class="text-sm font-bold text-slate-900 mt-1">{{ alloc.check_in_date.strftime('%d %b %Y') }}</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3.5">
+            <p class="text-[11px] font-semibold uppercase text-slate-400">Security Deposit</p>
+            <p class="text-sm font-bold text-slate-900 mt-1">{{ alloc.security_deposit | inr }}</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3.5">
+            <p class="text-[11px] font-semibold uppercase text-slate-400">Occupancy</p>
+            <p class="text-sm font-bold text-slate-900 mt-1">{{ alloc.room.occupied_beds }} / {{ alloc.room.capacity }} Beds</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3.5">
+            <p class="text-[11px] font-semibold uppercase text-slate-400">Due Day</p>
+            <p class="text-sm font-bold text-slate-900 mt-1">{{ pg_info.due_day }}th of month</p>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 mb-2">Room Description</h3>
+          <p class="text-sm text-slate-600">{{ alloc.room.description or 'Furnished PG accommodation with essential amenities.' }}</p>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 mb-2.5">Included Amenities</h3>
+          <div class="flex flex-wrap gap-2">
+            {% for a in alloc.room.amenities_list %}
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> {{ a }}
+              </span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar Info -->
+    <div class="space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+        <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2">
+          <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i> Roommates
+        </h3>
+        {% if roommates %}
+          <ul class="space-y-3">
+            {% for rm in roommates %}
+              <li class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50">
+                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">
+                  {{ rm.student.initials }}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-900 truncate">{{ rm.student.full_name }}</p>
+                  <p class="text-xs text-slate-500">{{ rm.bed_label }} &middot; {{ rm.student.phone }}</p>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm text-slate-500">You currently have the room to yourself.</p>
+        {% endif %}
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+        <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2">
+          <i data-lucide="phone" class="w-4 h-4 text-emerald-600"></i> PG Manager Contacts
+        </h3>
+        <div class="space-y-3">
+          {% for m in managers %}
+            <div class="text-sm">
+              <p class="font-semibold text-slate-900">{{ m.full_name }}</p>
+              <p class="text-xs text-slate-500">{{ m.phone }} &middot; {{ m.email }}</p>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-12 text-center">
+    <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+      <i data-lucide="door-open" class="w-8 h-8"></i>
+    </div>
+    <h2 class="text-xl font-bold text-slate-900 mb-2">No Room Allocated Yet</h2>
+    <p class="text-sm text-slate-500 max-w-md mx-auto mb-6">
+      Browse our available rooms and submit an application. Once approved by the PG Manager, your room details will appear here.
+    </p>
+    <a href="{{ url_for('student.apply_room') }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+      Apply for a Room <i data-lucide="arrow-right" class="w-4 h-4"></i>
+    </a>
+  </div>
+{% endif %}
+{% endblock %}
