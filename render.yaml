@@ -20,5 +20,5 @@ services:
 databases:
   - name: home-comfort-pg-db
     plan: free
-    databaseName: pg_accommodation
-    user: pg_user
+    databaseName: home_comfort_db
+    user: home_comfort_user
