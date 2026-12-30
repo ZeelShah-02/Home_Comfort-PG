@@ -111,7 +111,10 @@
                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" />
           </div>
           <div>
-            <label for="homeLoginPass" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="homeLoginPass" class="block text-xs font-semibold text-slate-700">Password</label>
+              <button type="button" onclick="openAuthModal('forgot', document.getElementById('homeLoginEmail').value)" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline">Forgot password?</button>
+            </div>
             <input id="homeLoginPass" type="password" required
                    placeholder="Enter your password"
                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" />
@@ -187,13 +190,18 @@
         <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="p-6 space-y-4">
+        <div id="loginErrorBox" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"></div>
+
         <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3.5">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
             <input id="loginEmail" type="email" required value="student@staynestpg.in" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-700">Password</label>
+              <button type="button" onclick="switchAuthTab('forgot', document.getElementById('loginEmail').value)" class="text-xs font-semibold text-indigo-600 hover:underline">Forgot password?</button>
+            </div>
             <input id="loginPass" type="password" required value="student123" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold hover:opacity-95">Sign In</button>
@@ -206,6 +214,28 @@
             </div>
           </div>
           <p class="text-xs text-center text-slate-500">New student? <button type="button" onclick="switchAuthTab('register')" class="font-semibold text-indigo-600 hover:underline">Register here</button></p>
+        </form>
+
+        <form id="forgotForm" onsubmit="handleForgotPassword(event)" class="hidden space-y-3">
+          <p class="text-xs text-slate-500">Verify your registered email &amp; phone number to create a new password.</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Email</label>
+            <input id="fpEmail" type="email" required placeholder="you@staynestpg.in" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Phone Number</label>
+            <input id="fpPhone" type="tel" required placeholder="e.g., 9820112233" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+            <input id="fpNewPass" type="password" required minlength="6" placeholder="Minimum 6 characters" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+            <input id="fpConfirmPass" type="password" required minlength="6" placeholder="Re-enter new password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-rosegold-500 text-white text-sm font-semibold hover:opacity-95">Update Password</button>
+          <p class="text-xs text-center text-slate-500"><button type="button" onclick="switchAuthTab('login', document.getElementById('fpEmail').value)" class="font-semibold text-indigo-600 hover:underline">&larr; Back to Sign In</button></p>
         </form>
 
         <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3">
@@ -317,12 +347,38 @@
       lucide.createIcons();
     }
 
+    function digitsOnly(val) {
+      const d = String(val || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : d;
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById('loginErrorBox');
+      if (!box) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        box.textContent = '';
+      } else {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
     function handleHomeLogin(e) {
       e.preventDefault();
       const email = document.getElementById('homeLoginEmail').value.trim().toLowerCase();
       const pass = document.getElementById('homeLoginPass').value;
       const u = state.users.find(x => x.email.toLowerCase() === email && x.password === pass);
-      if (!u) { toast('Invalid email or password.', 'error'); return; }
+      if (!u) {
+        // Redirect cleanly to Sign In modal with error and pre-filled email
+        document.getElementById('homeLoginPass').value = '';
+        openAuthModal('login', email);
+        document.getElementById('loginPass').value = '';
+        document.getElementById('loginPass').focus();
+        showAuthError('Invalid email or password. Please try again or use Forgot Password.');
+        toast('Invalid email or password. Redirected to Sign In.', 'error');
+        return;
+      }
       enterPortal(u);
     }
 
@@ -374,27 +430,74 @@
     }
 
     // ---- Auth ----
-    function openAuthModal(tab = 'login') {
+    function openAuthModal(tab = 'login', prefillEmail = '') {
       document.getElementById('authModal').classList.remove('hidden');
       document.getElementById('authModal').classList.add('flex');
-      switchAuthTab(tab);
+      switchAuthTab(tab, prefillEmail);
     }
     function closeAuthModal() {
       document.getElementById('authModal').classList.add('hidden');
       document.getElementById('authModal').classList.remove('flex');
+      showAuthError('');
     }
-    function switchAuthTab(tab) {
+    function switchAuthTab(tab, prefillEmail = '') {
+      showAuthError('');
       document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
       document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
-      document.getElementById('authModalTitle').textContent = tab === 'login' ? `Sign In — ${state.settings.pg_name}` : 'Student Registration';
+      document.getElementById('forgotForm').classList.toggle('hidden', tab !== 'forgot');
+      const titles = {
+        login: `Sign In — ${state.settings.pg_name}`,
+        register: 'Student Registration',
+        forgot: 'Reset Password',
+      };
+      document.getElementById('authModalTitle').textContent = titles[tab] || titles.login;
+      if (prefillEmail) {
+        if (tab === 'login') document.getElementById('loginEmail').value = prefillEmail;
+        if (tab === 'forgot') document.getElementById('fpEmail').value = prefillEmail;
+      }
     }
     function handleLogin(e) {
       e.preventDefault();
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
       const pass = document.getElementById('loginPass').value;
       const u = state.users.find(x => x.email.toLowerCase() === email && x.password === pass);
-      if (!u) { toast('Invalid email or password.', 'error'); return; }
+      if (!u) {
+        document.getElementById('loginPass').value = '';
+        document.getElementById('loginPass').focus();
+        showAuthError('Invalid email or password. Please try again or reset your password.');
+        toast('Invalid email or password.', 'error');
+        return;
+      }
+      showAuthError('');
       enterPortal(u);
+    }
+    function handleForgotPassword(e) {
+      e.preventDefault();
+      const email = document.getElementById('fpEmail').value.trim().toLowerCase();
+      const phone = document.getElementById('fpPhone').value.trim();
+      const newPass = document.getElementById('fpNewPass').value;
+      const confirmPass = document.getElementById('fpConfirmPass').value;
+
+      if (newPass.length < 6) {
+        showAuthError('New password must be at least 6 characters long.');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showAuthError('New passwords do not match.');
+        return;
+      }
+      const user = state.users.find(x => x.email.toLowerCase() === email && digitsOnly(x.phone) === digitsOnly(phone));
+      if (!user) {
+        showAuthError('No matching account found for that email and phone number.');
+        return;
+      }
+      user.password = newPass;
+      saveState();
+      document.getElementById('forgotForm').reset();
+      switchAuthTab('login', user.email);
+      document.getElementById('loginPass').value = '';
+      document.getElementById('loginPass').focus();
+      toast('Password updated! Please sign in with your new password.', 'success');
     }
     function quickLogin(role) {
       const u = state.users.find(x => x.role === role);

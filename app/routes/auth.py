@@ -45,16 +45,16 @@ def login():
 
         if not email or not password:
             flash("Please enter both email and password.", "error")
-            return render_template("auth/login.html", email=email)
+            return redirect(url_for("auth.login", email=email))
 
         user = User.query.filter_by(email=email).first()
         if not user or not user.check_password(password):
-            flash("Invalid email or password. Please try again.", "error")
-            return render_template("auth/login.html", email=email)
+            flash("Invalid email or password. Please sign in again or use Forgot Password.", "error")
+            return redirect(url_for("auth.login", email=email))
 
         if not user.is_active_account:
             flash("Your account is currently deactivated. Contact the administrator.", "error")
-            return render_template("auth/login.html", email=email)
+            return redirect(url_for("auth.login", email=email))
 
         login_user(user, remember=remember)
         log_activity("User Logged In", "User", user.id, f"{user.email} signed in", actor=user)
@@ -66,7 +66,55 @@ def login():
             return redirect(next_page)
         return _redirect_by_role(user)
 
-    return render_template("auth/login.html")
+    return render_template("auth/login.html", email=(request.args.get("email") or "").strip())
+
+
+def _digits_only(value: str) -> str:
+    digits = "".join(ch for ch in (value or "") if ch.isdigit())
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        return _redirect_by_role(current_user)
+
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip().lower()
+        phone = (request.form.get("phone") or "").strip()
+        new_password = request.form.get("new_password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
+
+        if not email or not phone or not new_password or not confirm_password:
+            flash("All fields are required to reset your password.", "error")
+            return render_template("auth/forgot_password.html", email=email, phone=phone)
+
+        if len(new_password) < 6:
+            flash("New password must be at least 6 characters long.", "error")
+            return render_template("auth/forgot_password.html", email=email, phone=phone)
+
+        if new_password != confirm_password:
+            flash("New passwords do not match.", "error")
+            return render_template("auth/forgot_password.html", email=email, phone=phone)
+
+        user = User.query.filter_by(email=email).first()
+        if not user or _digits_only(user.phone) != _digits_only(phone):
+            flash("No matching account found for that email and phone number.", "error")
+            return render_template("auth/forgot_password.html", email=email, phone=phone)
+
+        user.set_password(new_password)
+        log_activity(
+            "Password Reset (Self-Service)",
+            "User",
+            user.id,
+            f"Password reset via email + phone verification for {user.email}",
+            actor=user,
+        )
+        db.session.commit()
+        flash("Your password has been updated! Please sign in with your new password.", "success")
+        return redirect(url_for("auth.login", email=user.email))
+
+    return render_template("auth/forgot_password.html", email=(request.args.get("email") or "").strip())
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])
